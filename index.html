@@ -6,16 +6,16 @@
 <title>mindluge — VR, Demoscene &amp; Generative Audio Lab</title>
 <style>
   body { background:#070913; color:#e2e8f0; font-family:system-ui,sans-serif; margin:0; padding:2rem 1rem; }
-  .wrap { max-width:940px; margin:0 auto; }
+  .wrap { max-width:980px; margin:0 auto; }
   h1 { color:#38bdf8; letter-spacing:1px; margin-bottom:0.25rem; }
   .sub { color:#94a3b8; margin-bottom:2rem; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.25rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(285px,1fr)); gap:1.25rem; }
   .card { background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:1.25rem; display:flex; flex-direction:column; justify-content:space-between; }
-  .card h2 { margin:0 0 0.5rem; font-size:1.2rem; color:#7dd3fc; }
-  .tag { display:inline-block; background:#1e293b; color:#38bdf8; font-size:0.75rem; padding:0.2rem 0.55rem; border-radius:999px; margin:0 0.35rem 0.6rem 0; }
-  p { color:#cbd5e1; font-size:0.92rem; line-height:1.5; margin:0 0 1rem; }
-  .btns { display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:auto; }
-  .btn { background:#0284c7; color:#fff; text-decoration:none; font-size:0.8rem; font-weight:600; padding:0.42rem 0.75rem; border-radius:7px; }
+  .card h2 { margin:0 0 0.5rem; font-size:1.18rem; color:#7dd3fc; }
+  .tag { display:inline-block; background:#1e293b; color:#38bdf8; font-size:0.74rem; padding:0.2rem 0.55rem; border-radius:999px; margin:0 0.35rem 0.6rem 0; }
+  p { color:#cbd5e1; font-size:0.91rem; line-height:1.5; margin:0 0 1rem; }
+  .btns { display:flex; flex-wrap:wrap; gap:0.45rem; margin-top:auto; }
+  .btn { background:#0284c7; color:#fff; text-decoration:none; font-size:0.78rem; font-weight:600; padding:0.4rem 0.7rem; border-radius:7px; }
   .btn:hover { background:#0369a1; }
   .btn.alt { background:#1e293b; color:#7dd3fc; border:1px solid #334155; }
 </style>
@@ -23,7 +23,7 @@
 <body>
 <div class="wrap">
   <h1>mindluge — VR, Demoscene &amp; Generative Audio Lab</h1>
-  <p class="sub">Native Oculus Go VR experiences, 1990s tracker visualizers, and cross-platform meditative apps built for SteamOS, Windows, Android, and standalone VR.</p>
+  <p class="sub">Native Oculus Go VR experiences, 1990s demoscene ports, and cross-platform visualizers built for SteamOS, Windows, Android, and standalone VR.</p>
   <div class="grid">
     <div class="card">
       <div>
@@ -37,15 +37,64 @@
     </div>
     <div class="card">
       <div>
+        <h2>Timeless (by Tran / Renaissance)</h2>
+        <span class="tag">Oculus Go VR</span><span class="tag">SteamOS</span><span class="tag">Windows</span>
+        <p>Cross-platform SDL2 &amp; stereoscopic VR port of <strong>Tran</strong>'s (<strong>Thomas Pytel / Renaissance</strong>) legendary 1994 MS-DOS demoscene classic <em>Timeless</em>, preserving its iconic vector morphs and <code>rain.mtm</code> soundtrack.</p>
+      </div>
+      <div class="btns">
+        <a class="btn" href="https://github.com/mindluge/mindluge/releases/download/timeless-by-tran/TimelessVR.apk">Oculus Go (.apk)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/timeless-by-tran/timeless">SteamOS</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/timeless-by-tran/Timeless.exe">Windows (.exe)</a>
+      </div>
+    </div>
+    <div class="card">
+      <div>
         <h2>Zero One Breath</h2>
-        <span class="tag">SteamOS</span><span class="tag">Windows</span><span class="tag">Android</span><span class="tag">Oculus Go</span>
+        <span class="tag">Oculus Go VR</span><span class="tag">Android</span><span class="tag">Windows</span><span class="tag">SteamOS</span>
         <p>Meditative 0-to-1 morphing breathing visualizer paired with real-time synthesized pink-noise airway inhale and exhale audio.</p>
       </div>
       <div class="btns">
         <a class="btn" href="https://github.com/mindluge/mindluge/releases/download/zero-one-breath/ZeroOneBreathVR.apk">Oculus Go (.apk)</a>
         <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/zero-one-breath/ZeroOneBreathPhone.apk">Android (.apk)</a>
         <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/zero-one-breath/ZeroOneBreath.exe">Windows (.exe)</a>
-        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/zero-one-breath/ZeroOneBreath">SteamOS / Linux</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/zero-one-breath/ZeroOneBreath">SteamOS</a>
+      </div>
+    </div>
+    <div class="card">
+      <div>
+        <h2>Starfield Chimes</h2>
+        <span class="tag">Oculus Go VR</span><span class="tag">Android</span><span class="tag">Windows</span><span class="tag">SteamOS</span>
+        <p>3D stereoscopic deep-space starfield paired with real-time procedural wind-chime audio synthesis and head tracking.</p>
+      </div>
+      <div class="btns">
+        <a class="btn" href="https://github.com/mindluge/mindluge/releases/download/starfield-chimes/StarfieldChimesVR.apk">Oculus Go (.apk)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/starfield-chimes/starfieldchimes-1.0-arm64-v8a-debug.apk">Android (.apk)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/starfield-chimes/StarfieldChimes.exe">Windows (.exe)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/starfield-chimes/starfield_chimes">SteamOS</a>
+      </div>
+    </div>
+    <div class="card">
+      <div>
+        <h2>Wireframe Ball</h2>
+        <span class="tag">Oculus Go VR</span><span class="tag">Windows</span><span class="tag">SteamOS</span>
+        <p>3D rotating wireframe geodesic sphere visualizer with smooth perspective depth shading across VR and desktop platforms.</p>
+      </div>
+      <div class="btns">
+        <a class="btn" href="https://github.com/mindluge/mindluge/releases/download/wireframe-ball/WireframeBallVR.apk">Oculus Go (.apk)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/wireframe-ball/WireframeBall.exe">Windows (.exe)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/wireframe-ball/wireframe_ball">SteamOS</a>
+      </div>
+    </div>
+    <div class="card">
+      <div>
+        <h2>Wireframe Cones</h2>
+        <span class="tag">Oculus Go VR</span><span class="tag">Windows</span><span class="tag">SteamOS</span>
+        <p>Hypnotic 3D geometric wireframe cone formations with stereoscopic VR depth and multi-platform desktop builds.</p>
+      </div>
+      <div class="btns">
+        <a class="btn" href="https://github.com/mindluge/mindluge/releases/download/wireframe-cones/WireframeConesVR.apk">Oculus Go (.apk)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/wireframe-cones/WireframeCones.exe">Windows (.exe)</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/wireframe-cones/WireframeCones">SteamOS</a>
       </div>
     </div>
     <div class="card">
@@ -55,24 +104,26 @@
         <p>Modern cross-platform recreation of the classic 1993–1994 DOS visualizer <em>Syn2x</em> originally programmed by <strong>Eli Brandt</strong>, compiled natively for ARM64 and x86_64 devices.</p>
       </div>
       <div class="btns">
-        <a class="btn" href="https://github.com/mindluge/mindluge/releases/tag/v1.0">View Builds (v1.0)</a>
+        <a class="btn" href="https://github.com/mindluge/mindluge/releases/download/syn2x-vortex/syn2xvortex-1.0-arm64-v8a-debug.apk">Android ARM64 (.apk)</a>
       </div>
     </div>
     <div class="card">
       <div>
-        <h2>Starfield Chimes &amp; Wireframe Ball</h2>
-        <span class="tag">Oculus Go VR</span><span class="tag">Procedural Audio</span>
-        <p>3-DoF stereoscopic space and geometric wireframe experiences with real-time procedural wind-chime synthesis and head tracking.</p>
+        <h2>SteamOS Calculator</h2>
+        <span class="tag">SteamOS</span><span class="tag">Python</span>
+        <p>Lightweight, responsive standalone desktop calculator built specifically for SteamOS Desktop Mode.</p>
       </div>
       <div class="btns">
-        <a class="btn" href="https://github.com/mindluge/mindluge/releases/tag/v1.0">Browse VR APKs (v1.0)</a>
+        <a class="btn" href="https://github.com/mindluge/mindluge/releases/download/steamos-calculator/Calculator">SteamOS Binary</a>
+        <a class="btn alt" href="https://github.com/mindluge/mindluge/releases/download/steamos-calculator/steamos_calculator.py">Python Source</a>
       </div>
     </div>
   </div>
   <div style="margin-top:2.25rem; padding-top:1.25rem; border-top:1px solid #1e293b; color:#94a3b8; font-size:0.86rem; line-height:1.6;">
     <strong style="color:#cbd5e1;">Credits &amp; Acknowledgments:</strong><br>
+    &bull; <strong>Timeless (1994):</strong> Original MS-DOS demoscene production created by <strong>Tran (Thomas Pytel / Renaissance)</strong>.<br>
     &bull; <strong>Syn2x (1993–1994):</strong> Original MS-DOS synesthesia eye-candy concept and code by <strong>Eli Brandt</strong> (with GIF library routines by <strong>Gershon Elber</strong>).<br>
-    &bull; <strong>Demoscene VR Lounge:</strong> Built on <strong>SDL2</strong>, <strong>SDL_sound / ModPlug</strong>, and classic 1990s tracker music including the embedded <em>Timeless</em> (<code>rain.mtm</code>) soundtrack.
+    &bull; <strong>Demoscene VR Lounge:</strong> Built on <strong>SDL2</strong>, <strong>SDL_sound / ModPlug</strong>, and classic 1990s tracker modules.
   </div>
 </div>
 </body>
