@@ -209,13 +209,14 @@
 </div>
 
 <script>
-const SCALES = [,
- ,
- ,
- ,
-  [0, 2, 3, 5, 7, 8, 10, 12]
+const SCALES = [
+  Array.of(0, 2, 4, 5, 7, 9, 11, 12),
+  Array.of(0, 2, 3, 5, 7, 9, 10, 12),
+  Array.of(0, 2, 4, 7, 9, 12, 14, 16),
+  Array.of(0, 2, 4, 6, 7, 9, 11, 12),
+  Array.of(0, 2, 3, 5, 7, 8, 10, 12)
 ];
-const MOTIF =;
+const MOTIF = Array.of(0, 2, 4, 2, 5, 4, 2, 0, 3, 4, 6, 4);
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const TAU = Math.PI * 2;
 
