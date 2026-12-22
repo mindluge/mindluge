@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>minimalist_synth — Web Generative Phase &amp; Gamelan Synthesizer</title>
+<style>
+  :root {
+    --bg: #111319;
+    --panel: #191d26;
+    --card: #212633;
+    --border: #2f374a;
+    --fg: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-fg: #08121a;
+    --btn-bg: #272e3f;
+    --btn-hover: #353f56;
+    --rec: #ef4444;
+  }
+  body.theme-hc-dark {
+    --bg: #000000; --panel: #000000; --card: #0a0a0a; --border: #ffffff;
+    --fg: #ffffff; --muted: #e5e5e5; --accent: #ffd700; --accent-fg: #000000;
+    --btn-bg: #1c1c1c; --btn-hover: #373737;
+  }
+  body.theme-hc-light {
+    --bg: #ffffff; --panel: #f8fafc; --card: #ffffff; --border: #000000;
+    --fg: #000000; --muted: #1e293b; --accent: #000000; --accent-fg: #ffffff;
+    --btn-bg: #e2e8f0; --btn-hover: #cbd5e1;
+  }
+  body.theme-warm {
+    --bg: #181411; --panel: #221c18; --card: #2c241f; --border: #524236;
+    --fg: #eee0c6; --muted: #bfa988; --accent: #d4843e; --accent-fg: #181411;
+    --btn-bg: #3a3029; --btn-hover: #524236;
+  }
+  body.theme-amber {
+    --bg: #0a0802; --panel: #100c04; --card: #161006; --border: #ffb000;
+    --fg: #ffb000; --muted: #cc8c00; --accent: #ffb000; --accent-fg: #0a0802;
+    --btn-bg: #261a08; --btn-hover: #422c0a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 1.25rem; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, sans-serif; min-height: 100vh;
+  }
+  .shell { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 1fr 270px; gap: 1rem; }
+  @media (max-width: 780px) { .shell { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem;
+  }
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.85rem; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.25rem; color: var(--accent); letter-spacing: 0.4px; }
+  h2 { margin: 0 0 0.65rem; font-size: 0.98rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin-bottom: 0.65rem; }
+  .slider-row {
+    display: grid; grid-template-columns: 145px 1fr 64px; align-items: center; gap: 0.65rem;
+    margin-bottom: 0.55rem; font-size: 0.88rem;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  select, button, input[type="text"] {
+    background: var(--btn-bg); color: var(--fg); border: 1px solid var(--border);
+    border-radius: 7px; padding: 0.42rem 0.72rem; font-size: 0.86rem; cursor: pointer;
+  }
+  button:hover, select:hover { background: var(--btn-hover); }
+  button.primary { background: var(--accent); color: var(--accent-fg); font-weight: 700; border-color: var(--accent); }
+  button.rec-on { background: var(--rec); color: #ffffff; border-color: var(--rec); font-weight: 700; }
+  .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.84rem; }
+  .sep { border: 0; border-top: 1px solid var(--border); margin: 0.9rem 0; }
+  canvas {
+    width: 100%; height: 96px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; display: block; margin-bottom: 0.85rem;
+  }
+  .status { font-size: 0.82rem; color: var(--accent); word-break: break-all; margin-top: 0.5rem; line-height: 1.4; }
+  .back { color: var(--muted); text-decoration: none; font-size: 0.84rem; }
+  .back:hover { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="panel">
+    <div class="topbar">
+      <div>
+        <h1>Minimalist Generative Synth</h1>
+        <a class="back" href="../">&larr; Back to mindluge lab</a>
+      </div>
+      <div class="row" style="margin:0;">
+        <button id="playBtn" class="primary">Play</button>
+        <label style="font-size:0.84rem;color:var(--muted);">Theme
+          <select id="themeSel">
+            <option value="">Dark Default</option>
+            <option value="theme-hc-dark">High Contrast Dark</option>
+            <option value="theme-hc-light">High Contrast Light</option>
+            <option value="theme-warm">Warm Analog</option>
+            <option value="theme-amber">Phosphor Amber</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <canvas id="scope" width="640" height="120"></canvas>
+
+    <div class="slider-row">
+      <span>BPM</span>
+      <input id="bpm" type="range" min="50" max="240" step="1" value="132">
+      <span id="bpmVal" class="val">132</span>
+    </div>
+    <div class="slider-row">
+      <span>Phase Drift %</span>
+      <input id="drift" type="range" min="-5.0" max="5.0" step="0.05" value="0.45">
+      <span id="driftVal" class="val">0.45%</span>
+    </div>
+    <div class="slider-row">
+      <span>Steps</span>
+      <input id="steps" type="range" min="3" max="12" step="1" value="12">
+      <span id="stepsVal" class="val">12</span>
+    </div>
+    <div class="slider-row">
+      <span>Decay</span>
+      <input id="decay" type="range" min="0.05" max="1.2" step="0.01" value="0.32">
+      <span id="decayVal" class="val">0.32s</span>
+    </div>
+    <div class="slider-row">
+      <span>Drone</span>
+      <input id="drone" type="range" min="0.0" max="0.4" step="0.01" value="0.12">
+      <span id="droneVal" class="val">0.12</span>
+    </div>
+    <div class="slider-row">
+      <span>Volume</span>
+      <input id="vol" type="range" min="0.0" max="0.9" step="0.01" value="0.35">
+      <span id="volVal" class="val">0.35</span>
+    </div>
+
+    <div class="row" style="margin-top:0.65rem;">
+      <label style="font-size:0.86rem;">Scale
+        <select id="scaleSel">
+          <option value="0">Major (C Ionian)</option>
+          <option value="1" selected>Dorian (Reich-friendly)</option>
+          <option value="2">Pentatonic</option>
+          <option value="3">Lydian (Bright/Glass)</option>
+          <option value="4">Minor (Aeolian)</option>
+        </select>
+      </label>
+    </div>
+    <div class="slider-row">
+      <span>Root MIDI</span>
+      <input id="rootMidi" type="range" min="48" max="72" step="1" value="60">
+      <span id="rootVal" class="val">60 (C4)</span>
+    </div>
+
+    <hr class="sep">
+    <h2>Gamelan Chorus</h2>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.88rem;cursor:pointer;">
+        <input id="gamelanOn" type="checkbox"> Enable Chorus
+      </label>
+      <select id="gamelanTuning">
+        <option value="0">Slendro Pair</option>
+        <option value="1">Pelog Stretch</option>
+      </select>
+    </div>
+    <div class="slider-row">
+      <span>Chorus Voices</span>
+      <input id="chorusVoices" type="range" min="1" max="5" step="1" value="3">
+      <span id="voicesVal" class="val">3</span>
+    </div>
+    <div class="slider-row">
+      <span>Ombak Detune (&cent;)</span>
+      <input id="ombakCents" type="range" min="1" max="24" step="0.5" value="7">
+      <span id="ombakVal" class="val">7.0&cent;</span>
+    </div>
+
+    <hr class="sep">
+    <div class="row">
+      <button id="presetPiano">Piano Phase</button>
+      <button id="presetGlass">Glass Pulse</button>
+      <button id="presetRiley">Riley Drone</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Export &amp; Record</h2>
+    <p style="font-size:0.84rem;color:var(--muted);line-height:1.45;margin-top:0;">
+      Record live stereo audio directly in your browser and download timestamped files.
+    </p>
+    <div class="row">
+      <button id="recBtn" style="width:100%;">Start Recording</button>
+    </div>
+    <div class="row">
+      <label style="font-size:0.84rem;width:100%;">Format
+        <select id="fmtSel" style="width:100%;margin-top:0.25rem;">
+          <option value="wav">WAV (Lossless 16-bit Stereo)</option>
+          <option value="ogg">OGG / WebM (Browser Opus)</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label style="font-size:0.84rem;width:100%;">Filename Prefix
+        <input id="filePrefix" type="text" value="minimalist_take" style="width:100%;margin-top:0.25rem;">
+      </label>
+    </div>
+    <div class="row">
+      <button id="dlLastBtn" style="width:100%;" disabled>Download Last Take</button>
+    </div>
+    <div id="exportStatus" class="status">Ready — press Play to start audio.</div>
+  </div>
+</div>
+
+<script>
+const SCALES = [,
+ ,
+ ,
+ ,
+  [0, 2, 3, 5, 7, 8, 10, 12]
+];
+const MOTIF =;
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const TAU = Math.PI * 2;
+
+function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function midiLabel(m) { return `${m} (${NOTE_NAMES[m % 12]}${Math.floor(m / 12) - 1})`; }
+function timestampStr() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+const state = {
+  playing: false, bpm: 132, drift: 0.45, steps: 12, decay: 0.32, drone: 0.12, vol: 0.35,
+  scaleIdx: 1, rootMidi: 60, gamelanOn: false, gamelanTuning: 0, chorusVoices: 3, ombakCents: 7.0,
+  recording: false, recChunksL: [], recChunksR: [], lastWavBlob: null, lastOggBlob: null, lastStamp: ""
+};
+
+class Voice {
+  constructor() { this.step = 0; this.timer = 0; this.env = 0; this.phase = 0; this.freq = 261.63; }
+  next(sr, rateHz, decaySec, root, scale, patLen) {
+    this.timer += rateHz / sr;
+    if (this.timer >= 1.0) {
+      this.timer -= 1.0;
+      const idx = MOTIF[this.step % patLen] % scale.length;
+      this.freq = midiToFreq(root + scale[idx]);
+      this.env = 1.0;
+      this.step = (this.step + 1) % patLen;
+    }
+    this.env *= Math.exp(-1.0 / (Math.max(0.02, decaySec) * sr));
+    this.phase = (this.phase + TAU * this.freq / sr) % TAU;
+    return (Math.sin(this.phase) + Math.sin(this.phase * 2.0) * 0.22 * this.env) * this.env;
+  }
+}
+
+function gamelanChorus(phase, on, voices, ombakCents, tuning) {
+  const base = Math.sin(phase);
+  if (!on) return base;
+  const ratioScale = tuning === 1 ? 1.012 : 1.006;
+  const detuneRatio = Math.pow(2, ombakCents / 1200) * ratioScale;
+  let acc = base * 0.50 + Math.sin(phase * 2.003) * 0.22 + Math.sin(phase * 2.756) * 0.16;
+  for (let v = 1; v <= voices; v++) {
+    const dir = v % 2 === 0 ? 1 : -1;
+    const r = 1.0 + dir * (detuneRatio - 1.0) * (v * 0.65);
+    acc += Math.sin(phase * r + v * 0.4) * (0.14 / v);
+  }
+  return acc;
+}
+
+let audioCtx = null, mediaRec = null, oggChunks = [];
+const v1 = new Voice(), v2 = new Voice();
+let d0 = 0, d5 = 0;
+const scopeBuf = new Float32Array(512);
+
+function ensureAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return;
+  }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const sr = audioCtx.sampleRate;
+  const node = audioCtx.createScriptProcessor(1024, 0, 2);
+  const dest = audioCtx.createMediaStreamDestination();
+
+  node.onaudioprocess = (e) => {
+    const L = e.outputBuffer.getChannelData(0);
+    const R = e.outputBuffer.getChannelData(1);
+    if (!state.playing) { L.fill(0); R.fill(0); return; }
+    const scale = SCALES[state.scaleIdx];
+    const r1 = (state.bpm / 60) * 2.0;
+    const r2 = r1 * (1.0 + state.drift / 100.0);
+    const f0 = midiToFreq(state.rootMidi - 12);
+    const f5 = midiToFreq(state.rootMidi - 5);
+
+    for (let i = 0; i < L.length; i++) {
+      const s1 = v1.next(sr, r1, state.decay, state.rootMidi, scale, state.steps);
+      const s2 = v2.next(sr, r2, state.decay, state.rootMidi, scale, state.steps);
+      d0 = (d0 + TAU * f0 / sr) % TAU;
+      d5 = (d5 + TAU * f5 / sr) % TAU;
+      const drone = (Math.sin(d0) * 0.65 + Math.sin(d5) * 0.35) * state.drone;
+      const leftLead = state.gamelanOn
+        ? gamelanChorus(s1, true, state.chorusVoices, state.ombakCents, state.gamelanTuning) * 0.65 + s2 * 0.25
+        : s1 * 0.55 + s2 * 0.20;
+      const l = Math.max(-0.98, Math.min(0.98, (leftLead + drone) * state.vol));
+      const r = Math.max(-0.98, Math.min(0.98, (s2 * 0.55 + s1 * 0.20 + drone) * state.vol));
+      L[i] = l; R[i] = r;
+      if (i < scopeBuf.length) scopeBuf[i] = (l + r) * 0.5;
+    }
+    if (state.recording) {
+      state.recChunksL.push(new Float32Array(L));
+      state.recChunksR.push(new Float32Array(R));
+    }
+  };
+  node.connect(audioCtx.destination);
+  node.connect(dest);
+
+  if (typeof MediaRecorder !== "undefined") {
+    try {
+      mediaRec = new MediaRecorder(dest.stream);
+      mediaRec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) oggChunks.push(ev.data); };
+      mediaRec.onstop = () => { state.lastOggBlob = new Blob(oggChunks, { type: mediaRec.mimeType || "audio/ogg" }); };
+    } catch (_) {}
+  }
+}
+
+function buildWavBlob(chunksL, chunksR, sr) {
+  let total = 0;
+  for (const c of chunksL) total += c.length;
+  const dataBytes = total * 4;
+  const buf = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buf);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, "RIFF"); view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, "WAVE"); writeStr(12, "fmt "); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); view.setUint16(22, 2, true);
+  view.setUint32(24, sr, true); view.setUint32(28, sr * 4, true);
+  view.setUint16(32, 4, true); view.setUint16(34, 16, true);
+  writeStr(36, "data"); view.setUint32(40, dataBytes, true);
+  let off = 44;
+  for (let b = 0; b < chunksL.length; b++) {
+    const cL = chunksL[b], cR = chunksR[b];
+    for (let i = 0; i < cL.length; i++) {
+      view.setInt16(off, Math.max(-1, Math.min(1, cL[i])) * 32767, true);
+      view.setInt16(off + 2, Math.max(-1, Math.min(1, cR[i])) * 32767, true);
+      off += 4;
+    }
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+const $ = (id) => document.getElementById(id);
+function syncUI() {
+  $("bpm").value = state.bpm; $("bpmVal").textContent = state.bpm;
+  $("drift").value = state.drift; $("driftVal").textContent = `${Number(state.drift).toFixed(2)}%`;
+  $("steps").value = state.steps; $("stepsVal").textContent = state.steps;
+  $("decay").value = state.decay; $("decayVal").textContent = `${Number(state.decay).toFixed(2)}s`;
+  $("drone").value = state.drone; $("droneVal").textContent = Number(state.drone).toFixed(2);
+  $("vol").value = state.vol; $("volVal").textContent = Number(state.vol).toFixed(2);
+  $("scaleSel").value = String(state.scaleIdx);
+  $("rootMidi").value = state.rootMidi; $("rootVal").textContent = midiLabel(state.rootMidi);
+  $("gamelanOn").checked = state.gamelanOn;
+  $("gamelanTuning").value = String(state.gamelanTuning);
+  $("chorusVoices").value = state.chorusVoices; $("voicesVal").textContent = state.chorusVoices;
+  $("ombakCents").value = state.ombakCents; $("ombakVal").innerHTML = `${Number(state.ombakCents).toFixed(1)}&cent;`;
+  $("playBtn").textContent = state.playing ? "Pause" : "Play";
+}
+
+$("playBtn").onclick = () => {
+  ensureAudio(); state.playing = !state.playing; syncUI();
+  $("exportStatus").textContent = state.playing ? `Playing @ ${audioCtx.sampleRate} Hz` : "Paused";
+};
+$("themeSel").onchange = (e) => { document.body.className = e.target.value; };
+$("bpm").oninput = (e) => { state.bpm = Number(e.target.value); syncUI(); };
+$("drift").oninput = (e) => { state.drift = Number(e.target.value); syncUI(); };
+$("steps").oninput = (e) => { state.steps = Number(e.target.value); syncUI(); };
+$("decay").oninput = (e) => { state.decay = Number(e.target.value); syncUI(); };
+$("drone").oninput = (e) => { state.drone = Number(e.target.value); syncUI(); };
+$("vol").oninput = (e) => { state.vol = Number(e.target.value); syncUI(); };
+$("scaleSel").onchange = (e) => { state.scaleIdx = Number(e.target.value); };
+$("rootMidi").oninput = (e) => { state.rootMidi = Number(e.target.value); syncUI(); };
+$("gamelanOn").onchange = (e) => { state.gamelanOn = e.target.checked; };
+$("gamelanTuning").onchange = (e) => { state.gamelanTuning = Number(e.target.value); };
+$("chorusVoices").oninput = (e) => { state.chorusVoices = Number(e.target.value); syncUI(); };
+$("ombakCents").oninput = (e) => { state.ombakCents = Number(e.target.value); syncUI(); };
+
+function applyPreset(bpm, drift, steps, decay, drone, scaleIdx) {
+  Object.assign(state, { bpm, drift, steps, decay, drone, scaleIdx }); syncUI();
+}
+$("presetPiano").onclick = () => applyPreset(148, 0.45, 12, 0.28, 0.0, 1);
+$("presetGlass").onclick = () => applyPreset(160, 0.0, 6, 0.16, 0.08, 3);
+$("presetRiley").onclick = () => applyPreset(96, 1.8, 8, 0.85, 0.26, 0);
+
+function saveCurrentTake() {
+  const fmt = $("fmtSel").value;
+  const prefix = ($("filePrefix").value.trim() || "minimalist_take").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const stamp = state.lastStamp || timestampStr();
+  if (fmt === "ogg" && state.lastOggBlob) {
+    const fn = `${prefix}_${stamp}.ogg`; triggerDownload(state.lastOggBlob, fn);
+    $("exportStatus").textContent = `Downloaded: ${fn}`;
+  } else if (state.lastWavBlob) {
+    const fn = `${prefix}_${stamp}.wav`; triggerDownload(state.lastWavBlob, fn);
+    $("exportStatus").textContent = `Downloaded: ${fn}`;
+  }
+}
+
+$("recBtn").onclick = () => {
+  ensureAudio();
+  if (!state.recording) {
+    if (!state.playing) { state.playing = true; syncUI(); }
+    state.recChunksL = []; state.recChunksR = []; oggChunks = [];
+    state.lastStamp = timestampStr(); state.recording = true;
+    if (mediaRec && mediaRec.state === "inactive") { try { mediaRec.start(); } catch (_) {} }
+    $("recBtn").textContent = "Stop & Download"; $("recBtn").classList.add("rec-on");
+    $("exportStatus").textContent = "Recording live stereo take...";
+  } else {
+    state.recording = false; $("recBtn").textContent = "Start Recording"; $("recBtn").classList.remove("rec-on");
+    state.lastWavBlob = buildWavBlob(state.recChunksL, state.recChunksR, audioCtx.sampleRate);
+    $("dlLastBtn").disabled = false;
+    if (mediaRec && mediaRec.state === "recording") {
+      mediaRec.onstop = () => { state.lastOggBlob = new Blob(oggChunks, { type: "audio/ogg" }); saveCurrentTake(); };
+      try { mediaRec.stop(); } catch (_) { saveCurrentTake(); }
+    } else { saveCurrentTake(); }
+  }
+};
+$("dlLastBtn").onclick = saveCurrentTake;
+
+const canvas = $("scope"), g = canvas.getContext("2d");
+function drawScope() {
+  const accent = getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#38bdf8";
+  const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim() || "#111319";
+  g.fillStyle = bg; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.strokeStyle = accent; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i < scopeBuf.length; i++) {
+    const x = (i / (scopeBuf.length - 1)) * canvas.width;
+    const y = canvas.height * 0.5 - scopeBuf[i] * canvas.height * 0.44;
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.stroke();
+  requestAnimationFrame(drawScope);
+}
+syncUI(); drawScope();
+</script>
+</body>
+</html>
