@@ -192,6 +192,7 @@
       <label style="font-size:0.84rem;width:100%;">Format
         <select id="fmtSel" style="width:100%;margin-top:0.25rem;">
           <option value="wav">WAV (Lossless 16-bit Stereo)</option>
+          <option value="mp3">MP3 (320kbps Stereo)</option>
           <option value="ogg">OGG / WebM (Browser Opus)</option>
         </select>
       </label>
@@ -208,6 +209,7 @@
   </div>
 </div>
 
+<script src="https://jsdelivr.net"></script>
 <script>
 const SCALES = [
   Array.of(0, 2, 4, 5, 7, 9, 11, 12),
@@ -396,11 +398,54 @@ $("presetPiano").onclick = () => applyPreset(148, 0.45, 12, 0.28, 0.0, 1);
 $("presetGlass").onclick = () => applyPreset(160, 0.0, 6, 0.16, 0.08, 3);
 $("presetRiley").onclick = () => applyPreset(96, 1.8, 8, 0.85, 0.26, 0);
 
+function buildMp3Blob(chunksL, chunksR, sr) {
+  if (typeof lamejs === "undefined") return null;
+  const mp3enc = new lamejs.Mp3Encoder(2, sr, 320);
+  const mp3Data = [];
+  const block = 1152;
+  let total = 0;
+  for (const c of chunksL) total += c.length;
+  const left = new Int16Array(total);
+  const right = new Int16Array(total);
+  let pos = 0;
+  for (let b = 0; b < chunksL.length; b++) {
+    const cL = chunksL[b], cR = chunksR[b];
+    for (let i = 0; i < cL.length; i++) {
+      left[pos] = Math.max(-1, Math.min(1, cL[i])) * 32767;
+      right[pos] = Math.max(-1, Math.min(1, cR[i])) * 32767;
+      pos++;
+    }
+  }
+  for (let i = 0; i < total; i += block) {
+    const lChunk = left.subarray(i, i + block);
+    const rChunk = right.subarray(i, i + block);
+    const buf = mp3enc.encodeBuffer(lChunk, rChunk);
+    if (buf.length > 0) mp3Data.push(buf);
+  }
+  const end = mp3enc.flush();
+  if (end.length > 0) mp3Data.push(end);
+  return new Blob(mp3Data, { type: "audio/mp3" });
+}
+
 function saveCurrentTake() {
   const fmt = $("fmtSel").value;
   const prefix = ($("filePrefix").value.trim() || "minimalist_take").replace(/[^a-zA-Z0-9_-]/g, "_");
   const stamp = state.lastStamp || timestampStr();
-  if (fmt === "ogg" && state.lastOggBlob) {
+  if (fmt === "mp3" && state.recChunksL.length > 0) {
+    $("exportStatus").textContent = "Encoding 320kbps MP3...";
+    setTimeout(() => {
+      const mp3Blob = buildMp3Blob(state.recChunksL, state.recChunksR, audioCtx ? audioCtx.sampleRate : 44100);
+      if (mp3Blob) {
+        const fn = `${prefix}_${stamp}.mp3`;
+        triggerDownload(mp3Blob, fn);
+        $("exportStatus").textContent = `Downloaded: ${fn}`;
+      } else if (state.lastWavBlob) {
+        const fn = `${prefix}_${stamp}.wav`;
+        triggerDownload(state.lastWavBlob, fn);
+        $("exportStatus").textContent = `MP3 encoder offline — downloaded WAV: ${fn}`;
+      }
+    }, 20);
+  } else if (fmt === "ogg" && state.lastOggBlob) {
     const fn = `${prefix}_${stamp}.ogg`; triggerDownload(state.lastOggBlob, fn);
     $("exportStatus").textContent = `Downloaded: ${fn}`;
   } else if (state.lastWavBlob) {
