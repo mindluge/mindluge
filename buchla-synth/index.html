@@ -5,10 +5,19 @@
   <title>Buchla-2600 Touchplate Synth Workstation</title>
   <style>
     html, body, canvas { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #081210; }
+    #saveToast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 9999;
+      background: #0f172a; color: #e2e8f0; border: 2px solid #38bdf8;
+      border-radius: 10px; padding: 12px 16px; font: 600 14px/1.4 system-ui, sans-serif;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.65); display: none; max-width: 420px;
+    }
+    #saveToast.err { border-color: #ef4444; color: #fecaca; }
+    #saveToast a { color: #38bdf8; margin-left: 10px; text-decoration: underline; cursor: pointer; }
   </style>
 </head>
 <body>
   <canvas id="glcanvas" tabindex="1"></canvas>
+  <div id="saveToast"></div>
   <script src="mq_js_bundle.js"></script>
   <script>
     function localStamp() {
@@ -17,29 +26,43 @@
       return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     }
 
+    let toastTimer = null;
+    function showToast(html, isErr) {
+      const el = document.getElementById("saveToast");
+      el.className = isErr ? "err" : "";
+      el.innerHTML = html;
+      el.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, 8000);
+    }
+
     function triggerWavDownload(bytes, baseName) {
+      const filename = `${baseName || "Synth_Session"}_${localStamp()}.wav`;
       const blob = new Blob([bytes], { type: "audio/wav" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${baseName || "Synth_Session"}_${localStamp()}.wav`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(`Saved to Downloads: <strong>${filename}</strong> <a href="${url}" download="${filename}">Save Again</a>`, false);
     }
 
-    // Bind directly onto importObject.env before load() instantiates the WASM module
     importObject.env.buchla_js_download = function(ptr, len, namePtr, nameLen) {
       try {
-        const bytes = new Uint8Array(wasm_memory.buffer, ptr, len).slice();
-        let base = "Synth_Session";
+        let label = "Synth_Session";
         if (nameLen > 0) {
-          base = new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, namePtr, nameLen));
+          label = new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, namePtr, nameLen));
         }
-        triggerWavDownload(bytes, base);
+        if (!ptr || len === 0) {
+          showToast(`Save failed: ${label}`, true);
+          return;
+        }
+        const bytes = new Uint8Array(wasm_memory.buffer, ptr, len).slice();
+        triggerWavDownload(bytes, label);
       } catch (err) {
-        console.error("Buchla download error:", err);
+        showToast(`Save failed: ${err.message || err}`, true);
       }
     };
 
