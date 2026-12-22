@@ -399,7 +399,8 @@ $("presetGlass").onclick = () => applyPreset(160, 0.0, 6, 0.16, 0.08, 3);
 $("presetRiley").onclick = () => applyPreset(96, 1.8, 8, 0.85, 0.26, 0);
 
 function buildMp3Blob(chunksL, chunksR, sr) {
-  const lib = (typeof lamejs !== "undefined") ? lamejs : window.lamejs;
+  const rawLame = (typeof lamejs !== "undefined") ? lamejs : window.lamejs;
+  const lib = (typeof rawLame === "function") ? rawLame() : rawLame;
   if (!lib || !lib.Mp3Encoder) return null;
   const mp3enc = new lib.Mp3Encoder(2, sr, 320);
   const mp3Data = [];
