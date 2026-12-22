@@ -17,28 +17,31 @@
       return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     }
 
-    miniquad_add_plugin({
-      name: "buchla_export",
-      version: 1,
-      register_plugin: function(imp) {
-        imp.env.buchla_js_download = function(ptr, len, namePtr, nameLen) {
-          const bytes = new Uint8Array(wasm_memory.buffer, ptr, len).slice();
-          let base = "Synth_Session";
-          if (nameLen > 0) {
-            base = new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, namePtr, nameLen));
-          }
-          const blob = new Blob([bytes], { type: "audio/wav" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `${base}_${localStamp()}.wav`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
-        };
+    function triggerWavDownload(bytes, baseName) {
+      const blob = new Blob([bytes], { type: "audio/wav" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${baseName || "Synth_Session"}_${localStamp()}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    // Bind directly onto importObject.env before load() instantiates the WASM module
+    importObject.env.buchla_js_download = function(ptr, len, namePtr, nameLen) {
+      try {
+        const bytes = new Uint8Array(wasm_memory.buffer, ptr, len).slice();
+        let base = "Synth_Session";
+        if (nameLen > 0) {
+          base = new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, namePtr, nameLen));
+        }
+        triggerWavDownload(bytes, base);
+      } catch (err) {
+        console.error("Buchla download error:", err);
       }
-    });
+    };
 
     let audioCtx = null;
     function startBuchlaAudio() {
