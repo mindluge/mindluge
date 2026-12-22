@@ -4,69 +4,147 @@
   <meta charset="utf-8">
   <title>Buchla-2600 Touchplate Synth Workstation</title>
   <style>
-    html, body, canvas { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #081210; }
-    #saveToast {
-      position: fixed; bottom: 18px; right: 18px; z-index: 9999;
-      background: #0f172a; color: #e2e8f0; border: 2px solid #38bdf8;
-      border-radius: 10px; padding: 12px 16px; font: 600 14px/1.4 system-ui, sans-serif;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.65); display: none; max-width: 420px;
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #081210; font-family: system-ui, sans-serif; }
+    canvas { width: 100%; height: calc(100% - 46px); display: block; }
+    #webBar {
+      height: 46px; background: #0d1b18; border-top: 1px solid #1e3a34;
+      display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #d1fae5; font-size: 13px;
     }
-    #saveToast.err { border-color: #ef4444; color: #fecaca; }
-    #saveToast a { color: #38bdf8; margin-left: 10px; text-decoration: underline; cursor: pointer; }
+    #webBar button, #webBar select, #webBar input {
+      background: #132a25; color: #ecfdf5; border: 1px solid #2d5a50; border-radius: 6px;
+      padding: 5px 10px; font-size: 13px; cursor: pointer;
+    }
+    #webBar button:hover { background: #1c3d36; }
+    #webBar button.rec { background: #dc2626; border-color: #f87171; color: #fff; font-weight: 700; }
+    #webStatus { margin-left: auto; color: #6ee7b7; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #webStatus.err { color: #fca5a5; }
   </style>
 </head>
 <body>
   <canvas id="glcanvas" tabindex="1"></canvas>
-  <div id="saveToast"></div>
+  <div id="webBar">
+    <button id="recBtn">Record Audio</button>
+    <select id="fmtSel">
+      <option value="wav">WAV (Lossless)</option>
+      <option value="mp3">MP3 (320kbps)</option>
+    </select>
+    <input id="prefixIn" type="text" value="Buchla_Session" size="15" title="Filename prefix">
+    <button id="dlBtn" disabled>Save Again</button>
+    <span id="webStatus">Ready — click any touchplate or key to start audio.</span>
+  </div>
+
+  <script src="lame.min.js"></script>
   <script src="mq_js_bundle.js"></script>
   <script>
+    let audioCtx = null;
+    let recording = false;
+    let chunksL = [], chunksR = [];
+    let lastWavBlob = null, lastMp3Blob = null, lastStamp = "";
+
+    const $ = (id) => document.getElementById(id);
+    function setStatus(msg, isErr = false) {
+      const el = $("webStatus");
+      el.textContent = msg;
+      el.className = isErr ? "err" : "";
+    }
+
     function localStamp() {
       const d = new Date();
       const pad = (n) => String(n).padStart(2, "0");
       return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     }
 
-    let toastTimer = null;
-    function showToast(html, isErr) {
-      const el = document.getElementById("saveToast");
-      el.className = isErr ? "err" : "";
-      el.innerHTML = html;
-      el.style.display = "block";
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.style.display = "none"; }, 8000);
+    function buildWavBlob(cL, cR, sr) {
+      let total = 0;
+      for (const c of cL) total += c.length;
+      const dataBytes = total * 4;
+      const buf = new ArrayBuffer(44 + dataBytes);
+      const view = new DataView(buf);
+      const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0, "RIFF"); view.setUint32(4, 36 + dataBytes, true);
+      ws(8, "WAVE"); ws(12, "fmt "); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 2, true);
+      view.setUint32(24, sr, true); view.setUint32(28, sr * 4, true);
+      view.setUint16(32, 4, true); view.setUint16(34, 16, true);
+      ws(36, "data"); view.setUint32(40, dataBytes, true);
+      let off = 44;
+      for (let b = 0; b < cL.length; b++) {
+        for (let i = 0; i < cL[b].length; i++) {
+          view.setInt16(off, Math.max(-1, Math.min(1, cL[b][i])) * 32767, true);
+          view.setInt16(off + 2, Math.max(-1, Math.min(1, cR[b][i])) * 32767, true);
+          off += 4;
+        }
+      }
+      return new Blob([buf], { type: "audio/wav" });
     }
 
-    function triggerWavDownload(bytes, baseName) {
-      const filename = `${baseName || "Synth_Session"}_${localStamp()}.wav`;
-      const blob = new Blob([bytes], { type: "audio/wav" });
+    function buildMp3Blob(cL, cR, sr) {
+      const rawLame = (typeof lamejs !== "undefined") ? lamejs : window.lamejs;
+      const lib = (typeof rawLame === "function") ? rawLame() : rawLame;
+      if (!lib || !lib.Mp3Encoder) return null;
+      const enc = new lib.Mp3Encoder(2, sr, 320);
+      const out = [];
+      let total = 0;
+      for (const c of cL) total += c.length;
+      const left = new Int16Array(total), right = new Int16Array(total);
+      let pos = 0;
+      for (let b = 0; b < cL.length; b++) {
+        for (let i = 0; i < cL[b].length; i++) {
+          left[pos] = Math.max(-1, Math.min(1, cL[b][i])) * 32767;
+          right[pos] = Math.max(-1, Math.min(1, cR[b][i])) * 32767;
+          pos++;
+        }
+      }
+      for (let i = 0; i < total; i += 1152) {
+        const buf = enc.encodeBuffer(left.subarray(i, i + 1152), right.subarray(i, i + 1152));
+        if (buf.length > 0) out.push(buf);
+      }
+      const end = enc.flush();
+      if (end.length > 0) out.push(end);
+      return new Blob(out, { type: "audio/mp3" });
+    }
+
+    function triggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      showToast(`Saved to Downloads: <strong>${filename}</strong> <a href="${url}" download="${filename}">Save Again</a>`, false);
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
-    importObject.env.buchla_js_download = function(ptr, len, namePtr, nameLen) {
-      try {
-        let label = "Synth_Session";
-        if (nameLen > 0) {
-          label = new TextDecoder().decode(new Uint8Array(wasm_memory.buffer, namePtr, nameLen));
-        }
-        if (!ptr || len === 0) {
-          showToast(`Save failed: ${label}`, true);
-          return;
-        }
-        const bytes = new Uint8Array(wasm_memory.buffer, ptr, len).slice();
-        triggerWavDownload(bytes, label);
-      } catch (err) {
-        showToast(`Save failed: ${err.message || err}`, true);
+    function saveRecording() {
+      if (chunksL.length === 0) {
+        setStatus("Save failed: no audio captured.", true);
+        return;
       }
-    };
+      const fmt = $("fmtSel").value;
+      const prefix = ($("prefixIn").value.trim() || "Buchla_Session").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const stamp = lastStamp || localStamp();
+      const sr = audioCtx ? audioCtx.sampleRate : 44100;
 
-    let audioCtx = null;
+      if (fmt === "mp3") {
+        setStatus("Encoding 320kbps MP3...");
+        setTimeout(() => {
+          if (!lastMp3Blob) lastMp3Blob = buildMp3Blob(chunksL, chunksR, sr);
+          if (lastMp3Blob) {
+            const fn = `${prefix}_${stamp}.mp3`;
+            triggerDownload(lastMp3Blob, fn);
+            setStatus(`Saved to Downloads: ${fn}`);
+          } else {
+            if (!lastWavBlob) lastWavBlob = buildWavBlob(chunksL, chunksR, sr);
+            const fn = `${prefix}_${stamp}.wav`;
+            triggerDownload(lastWavBlob, fn);
+            setStatus(`MP3 unavailable — saved WAV: ${fn}`);
+          }
+        }, 20);
+      } else {
+        if (!lastWavBlob) lastWavBlob = buildWavBlob(chunksL, chunksR, sr);
+        const fn = `${prefix}_${stamp}.wav`;
+        triggerDownload(lastWavBlob, fn);
+        setStatus(`Saved to Downloads: ${fn}`);
+      }
+    }
+
     function startBuchlaAudio() {
       if (typeof wasm_exports === "undefined" || !wasm_exports || !wasm_exports.buchla_fill_audio) return;
       if (!audioCtx) {
@@ -79,14 +157,39 @@
           const buf = new Float32Array(wasm_memory.buffer, ptr, 2048);
           const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
           for (let i = 0; i < 1024; i++) { L[i] = buf[i * 2]; R[i] = buf[i * 2 + 1]; }
+          if (recording) {
+            chunksL.push(new Float32Array(L));
+            chunksR.push(new Float32Array(R));
+          }
         };
         node.connect(audioCtx.destination);
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
+
     ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(evt =>
       window.addEventListener(evt, startBuchlaAudio, { passive: true })
     );
+
+    $("recBtn").onclick = () => {
+      startBuchlaAudio();
+      if (!recording) {
+        chunksL = []; chunksR = []; lastWavBlob = null; lastMp3Blob = null;
+        lastStamp = localStamp();
+        recording = true;
+        $("recBtn").textContent = "Stop & Save";
+        $("recBtn").classList.add("rec");
+        $("dlBtn").disabled = true;
+        setStatus("Recording stereo audio...");
+      } else {
+        recording = false;
+        $("recBtn").textContent = "Record Audio";
+        $("recBtn").classList.remove("rec");
+        $("dlBtn").disabled = chunksL.length === 0;
+        saveRecording();
+      }
+    };
+    $("dlBtn").onclick = saveRecording;
 
     load("buchla-synth.wasm");
   </script>
