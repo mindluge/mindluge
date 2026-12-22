@@ -4,33 +4,34 @@
   <meta charset="utf-8">
   <title>Buchla-2600 Touchplate Synth Workstation</title>
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #081210; font-family: system-ui, sans-serif; }
-    canvas { width: 100%; height: calc(100% - 46px); display: block; }
+    html, body, canvas { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #081210; font-family: system-ui, sans-serif; }
     #webBar {
-      height: 46px; background: #0d1b18; border-top: 1px solid #1e3a34;
-      display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #d1fae5; font-size: 13px;
+      position: fixed; bottom: 10px; right: 12px; z-index: 9999;
+      background: rgba(13, 27, 24, 0.94); border: 1px solid #2d5a50; border-radius: 8px;
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: #d1fae5; font-size: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.6);
     }
     #webBar button, #webBar select, #webBar input {
-      background: #132a25; color: #ecfdf5; border: 1px solid #2d5a50; border-radius: 6px;
-      padding: 5px 10px; font-size: 13px; cursor: pointer;
+      background: #132a25; color: #ecfdf5; border: 1px solid #2d5a50; border-radius: 5px;
+      padding: 4px 8px; font-size: 12px; cursor: pointer;
     }
     #webBar button:hover { background: #1c3d36; }
     #webBar button.rec { background: #dc2626; border-color: #f87171; color: #fff; font-weight: 700; }
-    #webStatus { margin-left: auto; color: #6ee7b7; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #webStatus { color: #6ee7b7; font-weight: 600; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #webStatus.err { color: #fca5a5; }
   </style>
 </head>
 <body>
   <canvas id="glcanvas" tabindex="1"></canvas>
   <div id="webBar">
-    <button id="recBtn">Record Audio</button>
+    <button id="recBtn">Record</button>
     <select id="fmtSel">
-      <option value="wav">WAV (Lossless)</option>
-      <option value="mp3">MP3 (320kbps)</option>
+      <option value="wav">WAV</option>
+      <option value="mp3">MP3</option>
     </select>
-    <input id="prefixIn" type="text" value="Buchla_Session" size="15" title="Filename prefix">
+    <input id="prefixIn" type="text" value="Buchla_Session" size="13" title="Filename prefix">
     <button id="dlBtn" disabled>Save Again</button>
-    <span id="webStatus">Ready — click any touchplate or key to start audio.</span>
+    <span id="webStatus">Ready</span>
   </div>
 
   <script src="lame.min.js"></script>
@@ -123,25 +124,25 @@
       const sr = audioCtx ? audioCtx.sampleRate : 44100;
 
       if (fmt === "mp3") {
-        setStatus("Encoding 320kbps MP3...");
+        setStatus("Encoding MP3...");
         setTimeout(() => {
           if (!lastMp3Blob) lastMp3Blob = buildMp3Blob(chunksL, chunksR, sr);
           if (lastMp3Blob) {
             const fn = `${prefix}_${stamp}.mp3`;
             triggerDownload(lastMp3Blob, fn);
-            setStatus(`Saved to Downloads: ${fn}`);
+            setStatus(`Saved: ${fn}`);
           } else {
             if (!lastWavBlob) lastWavBlob = buildWavBlob(chunksL, chunksR, sr);
             const fn = `${prefix}_${stamp}.wav`;
             triggerDownload(lastWavBlob, fn);
-            setStatus(`MP3 unavailable — saved WAV: ${fn}`);
+            setStatus(`Saved WAV: ${fn}`);
           }
         }, 20);
       } else {
         if (!lastWavBlob) lastWavBlob = buildWavBlob(chunksL, chunksR, sr);
         const fn = `${prefix}_${stamp}.wav`;
         triggerDownload(lastWavBlob, fn);
-        setStatus(`Saved to Downloads: ${fn}`);
+        setStatus(`Saved: ${fn}`);
       }
     }
 
@@ -180,10 +181,10 @@
         $("recBtn").textContent = "Stop & Save";
         $("recBtn").classList.add("rec");
         $("dlBtn").disabled = true;
-        setStatus("Recording stereo audio...");
+        setStatus("Recording...");
       } else {
         recording = false;
-        $("recBtn").textContent = "Record Audio";
+        $("recBtn").textContent = "Record";
         $("recBtn").classList.remove("rec");
         $("dlBtn").disabled = chunksL.length === 0;
         saveRecording();
@@ -191,7 +192,7 @@
     };
     $("dlBtn").onclick = saveRecording;
 
-    load("buchla-synth.wasm");
+    load("buchla-synth.wasm?v=20261222b");
   </script>
 </body>
 </html>
