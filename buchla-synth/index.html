@@ -11,22 +11,29 @@
   <canvas id="glcanvas" tabindex="1"></canvas>
   <script src="mq_js_bundle.js"></script>
   <script>
-    let audioStarted = false;
-    window.addEventListener("pointerdown", () => {
-      if (audioStarted || !wasm_exports || !wasm_exports.buchla_fill_audio) return;
-      audioStarted = true;
-      const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
-      const node = ctx.createScriptProcessor(1024, 0, 2);
-      const ptr = wasm_exports.allocate_vec_f32 ? wasm_exports.allocate_vec_f32(2048) : 0;
-      node.onaudioprocess = (e) => {
-        if (!ptr) return;
-        wasm_exports.buchla_fill_audio(ptr, 1024);
-        const buf = new Float32Array(wasm_memory.buffer, ptr, 2048);
-        const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
-        for (let i = 0; i < 1024; i++) { L[i] = buf[i * 2]; R[i] = buf[i * 2 + 1]; }
-      };
-      node.connect(ctx.destination);
-    }, { once: true });
+    let audioCtx = null;
+    function startBuchlaAudio() {
+      if (typeof wasm_exports === "undefined" || !wasm_exports || !wasm_exports.buchla_fill_audio) return;
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+        const node = audioCtx.createScriptProcessor(1024, 0, 2);
+        const ptr = wasm_exports.buchla_audio_ptr ? wasm_exports.buchla_audio_ptr() : 0;
+        node.onaudioprocess = (e) => {
+          if (!ptr) return;
+          wasm_exports.buchla_fill_audio(ptr, 1024);
+          const buf = new Float32Array(wasm_memory.buffer, ptr, 2048);
+          const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
+          for (let i = 0; i < 1024; i++) { L[i] = buf[i * 2]; R[i] = buf[i * 2 + 1]; }
+        };
+        node.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+    ["pointerdown", "mousedown", "keydown", "touchstart"].forEach(evt =>
+      window.addEventListener(evt, startBuchlaAudio, { passive: true })
+    );
     load("buchla-synth.wasm");
   </script>
 </body>
