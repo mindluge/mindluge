@@ -8,7 +8,7 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d0a16; }
     canvas { width: 100% !important; height: 100% !important; }
   </style>
-<link rel="modulepreload" href="./glazed-vocal-synth-09526b32f1275fe8.js" crossorigin="anonymous" integrity="sha384-yGmKKu1Or42B0p5oO/e95iqKLJFYWBiuAVlRoBIujlO1MsczL2DD2nsuR/GnWeFw"><link rel="preload" href="./glazed-vocal-synth-79590f2bcd90ed90_bg.wasm" crossorigin="anonymous" integrity="sha384-bTCyl+Bg78vHV8PLIXneC9ozQ2ophJxBwkYJakcP1nfbszYApnUm6iN74e4k+XTo" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="./glazed-vocal-synth-09526b32f1275fe8.js" crossorigin="anonymous" integrity="sha384-yGmKKu1Or42B0p5oO/e95iqKLJFYWBiuAVlRoBIujlO1MsczL2DD2nsuR/GnWeFw"><link rel="preload" href="./glazed-vocal-synth-96007429ff649fad_bg.wasm" crossorigin="anonymous" integrity="sha384-UTOgLrRfgsQ97NLGBa4/6W79ZbchBRDNZfeCLqoLDPPQ9xC3o58vqU9GKgzyLelW" as="fetch" type="application/wasm"></head>
 <body>
   <canvas id="the_canvas_id"></canvas>
 
@@ -20,7 +20,7 @@ window.wasmBindings = bindings;
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: './glazed-vocal-synth-79590f2bcd90ed90_bg.wasm' });
+    wasm = await init({ module_or_path: './glazed-vocal-synth-96007429ff649fad_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;
