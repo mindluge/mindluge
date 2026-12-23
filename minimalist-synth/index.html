@@ -184,6 +184,21 @@
         <input id="krautOn" type="checkbox" autocomplete="off"> Motorik Rhythm &amp; Analog Bass Engine
       </label>
     </div>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.88rem;cursor:pointer;">
+        <input id="whipOn" type="checkbox" autocomplete="off"> Rhythmic Whip Crack
+      </label>
+      <select id="whipPat">
+        <option value="0">Off-Beat (Beat 4)</option>
+        <option value="1">Syncopated (6 &amp; 14)</option>
+        <option value="2">Double Crack (12 &amp; 14)</option>
+      </select>
+    </div>
+    <div class="slider-row">
+      <span>Whip Level</span>
+      <input id="whipVol" type="range" min="0.0" max="1.0" step="0.01" value="0.45">
+      <span id="whipVal" class="val">0.45</span>
+    </div>
   </div>
 
   <div class="panel">
@@ -238,7 +253,7 @@ function timestampStr() {
 
 const state = {
   playing: false, bpm: 132, drift: 0.45, steps: 12, decay: 0.32, drone: 0.12, vol: 0.35,
-  scaleIdx: 1, rootMidi: 60, gamelanOn: false, krautOn: false, gamelanTuning: 0, chorusVoices: 3, ombakCents: 7.0,
+  scaleIdx: 1, rootMidi: 60, gamelanOn: false, krautOn: false, whipOn: false, whipPat: 0, whipVol: 0.45, gamelanTuning: 0, chorusVoices: 3, ombakCents: 7.0,
   recording: false, recChunksL: [], recChunksR: [], lastWavBlob: null, lastOggBlob: null, lastStamp: ""
 };
 
@@ -277,6 +292,7 @@ let audioCtx = null, mediaRec = null, oggChunks = [];
 const v1 = new Voice(), v2 = new Voice();
 let d0 = 0, d5 = 0;
 let mTimer = 0, mStep = 0, kEnv = 0, kPhase = 0, sEnv = 0, sPhase = 0, hEnv = 0, bPhase = 0, bEnv = 0, bFreq = 65.41, bFilt = 0;
+let wTimer = 0, wStep = 0, wTime = 99.0, wBp1 = 0, wBp2 = 0;
 const BASS_PAT = Array.of(0, 12, 0, 12, 7, 12, 10, 12, 0, 12, 0, 12, 5, 7, 10, 12);
 const scopeBuf = new Float32Array(512);
 
@@ -343,11 +359,46 @@ function ensureAudio() {
         motorik = kick + snare + hat + bass;
       }
 
+      let whipSig = 0;
+      if (state.whipOn) {
+        wTimer += step16Hz / sr;
+        if (wTimer >= 1.0) {
+          wTimer -= 1.0;
+          const ws = wStep % 16;
+          const hit = (state.whipPat === 0 && ws === 12)
+                   || (state.whipPat === 1 && (ws === 6 || ws === 14))
+                   || (state.whipPat === 2 && (ws === 12 || ws === 14));
+          if (hit) { wTime = 0.0; wBp1 = 0; wBp2 = 0; }
+          wStep = (wStep + 1) % 16;
+        }
+        if (wTime < 0.16) {
+          wTime += 1.0 / sr;
+          const n = Math.random() * 2 - 1;
+          if (wTime < 0.085) {
+            // Rising air whoosh sweep before the snap
+            const u = wTime / 0.085;
+            const fSweep = 240 + u * u * 2400;
+            const alpha = Math.min(0.85, (TAU * fSweep) / sr);
+            wBp1 += alpha * (n - wBp1);
+            wBp2 += alpha * (wBp1 - wBp2);
+            whipSig = (wBp1 - wBp2) * u * 0.75;
+          } else {
+            // Supersonic whip crack transient
+            const tc = wTime - 0.085;
+            const snapEnv = Math.exp(-tc * 95.0);
+            const alphaHi = Math.min(0.92, (TAU * 3600.0) / sr);
+            wBp1 += alphaHi * (n - wBp1);
+            whipSig = ((n - wBp1) * 1.4 + Math.sin(TAU * 2850.0 * tc) * 0.35) * snapEnv * 1.15;
+          }
+          whipSig *= state.whipVol;
+        }
+      }
+
       const leftLead = state.gamelanOn
         ? gamelanChorus(s1, true, state.chorusVoices, state.ombakCents, state.gamelanTuning) * 0.65 + s2 * 0.25
         : s1 * 0.55 + s2 * 0.20;
-      const l = Math.max(-0.98, Math.min(0.98, (leftLead + drone + motorik) * state.vol));
-      const r = Math.max(-0.98, Math.min(0.98, (s2 * 0.55 + s1 * 0.20 + drone + motorik) * state.vol));
+      const l = Math.max(-0.98, Math.min(0.98, (leftLead + drone + motorik + whipSig * 0.92) * state.vol));
+      const r = Math.max(-0.98, Math.min(0.98, (s2 * 0.55 + s1 * 0.20 + drone + motorik + whipSig * 1.08) * state.vol));
       L[i] = l; R[i] = r;
       if (i < scopeBuf.length) scopeBuf[i] = (l + r) * 0.5;
     }
@@ -413,6 +464,9 @@ function syncUI() {
   $("rootMidi").value = state.rootMidi; $("rootVal").textContent = midiLabel(state.rootMidi);
   $("gamelanOn").checked = state.gamelanOn;
   $("krautOn").checked = state.krautOn;
+  $("whipOn").checked = state.whipOn;
+  $("whipPat").value = String(state.whipPat);
+  $("whipVol").value = state.whipVol; $("whipVal").textContent = Number(state.whipVol).toFixed(2);
   $("presetKraftwerk").textContent = state.krautOn ? "Kraftwerk / Krautrock: ON" : "Kraftwerk / Krautrock: OFF";
   $("presetKraftwerk").classList.toggle("primary", state.krautOn);
   $("gamelanTuning").value = String(state.gamelanTuning);
@@ -436,6 +490,9 @@ $("scaleSel").onchange = (e) => { state.scaleIdx = Number(e.target.value); };
 $("rootMidi").oninput = (e) => { state.rootMidi = Number(e.target.value); syncUI(); };
 $("gamelanOn").onchange = (e) => { state.gamelanOn = e.target.checked; };
 $("krautOn").onchange = (e) => { state.krautOn = e.target.checked; syncUI(); $("exportStatus").textContent = state.krautOn ? "Kraftwerk / Krautrock Mode: ON" : "Kraftwerk / Krautrock Mode: OFF"; };
+$("whipOn").onchange = (e) => { state.whipOn = e.target.checked; };
+$("whipPat").onchange = (e) => { state.whipPat = Number(e.target.value); };
+$("whipVol").oninput = (e) => { state.whipVol = Number(e.target.value); syncUI(); };
 $("gamelanTuning").onchange = (e) => { state.gamelanTuning = Number(e.target.value); };
 $("chorusVoices").oninput = (e) => { state.chorusVoices = Number(e.target.value); syncUI(); };
 $("ombakCents").oninput = (e) => { state.ombakCents = Number(e.target.value); syncUI(); };
@@ -552,7 +609,7 @@ function drawScope() {
   g.stroke();
   requestAnimationFrame(drawScope);
 }
-state.krautOn = false; syncUI(); drawScope();
+state.krautOn = false; state.whipOn = false; syncUI(); drawScope();
 </script>
 </body>
 </html>
