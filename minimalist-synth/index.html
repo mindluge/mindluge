@@ -177,7 +177,7 @@
       <button id="presetPiano">Piano Phase</button>
       <button id="presetGlass">Glass Pulse</button>
       <button id="presetRiley">Riley Drone</button>
-      <button id="presetKraftwerk" class="primary">Kraftwerk / Krautrock</button>
+      <button id="presetKraftwerk">Kraftwerk / Krautrock: OFF</button>
     </div>
     <div class="row">
       <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.88rem;cursor:pointer;">
@@ -413,6 +413,8 @@ function syncUI() {
   $("rootMidi").value = state.rootMidi; $("rootVal").textContent = midiLabel(state.rootMidi);
   $("gamelanOn").checked = state.gamelanOn;
   $("krautOn").checked = state.krautOn;
+  $("presetKraftwerk").textContent = state.krautOn ? "Kraftwerk / Krautrock: ON" : "Kraftwerk / Krautrock: OFF";
+  $("presetKraftwerk").classList.toggle("primary", state.krautOn);
   $("gamelanTuning").value = String(state.gamelanTuning);
   $("chorusVoices").value = state.chorusVoices; $("voicesVal").textContent = state.chorusVoices;
   $("ombakCents").value = state.ombakCents; $("ombakVal").innerHTML = `${Number(state.ombakCents).toFixed(1)}&cent;`;
@@ -433,7 +435,7 @@ $("vol").oninput = (e) => { state.vol = Number(e.target.value); syncUI(); };
 $("scaleSel").onchange = (e) => { state.scaleIdx = Number(e.target.value); };
 $("rootMidi").oninput = (e) => { state.rootMidi = Number(e.target.value); syncUI(); };
 $("gamelanOn").onchange = (e) => { state.gamelanOn = e.target.checked; };
-$("krautOn").onchange = (e) => { state.krautOn = e.target.checked; };
+$("krautOn").onchange = (e) => { state.krautOn = e.target.checked; syncUI(); $("exportStatus").textContent = state.krautOn ? "Kraftwerk / Krautrock Mode: ON" : "Kraftwerk / Krautrock Mode: OFF"; };
 $("gamelanTuning").onchange = (e) => { state.gamelanTuning = Number(e.target.value); };
 $("chorusVoices").oninput = (e) => { state.chorusVoices = Number(e.target.value); syncUI(); };
 $("ombakCents").oninput = (e) => { state.ombakCents = Number(e.target.value); syncUI(); };
@@ -446,9 +448,15 @@ $("presetGlass").onclick = () => applyPreset(160, 0.0, 6, 0.16, 0.08, 3, false);
 $("presetRiley").onclick = () => applyPreset(96, 1.8, 8, 0.85, 0.26, 0, false);
 $("presetKraftwerk").onclick = () => {
   ensureAudio();
-  applyPreset(130, 0.0, 8, 0.22, 0.14, 4, true);
-  if (!state.playing) { state.playing = true; syncUI(); }
-  $("exportStatus").textContent = "Kraftwerk / Krautrock Motorik Mode (130 BPM)";
+  if (!state.krautOn) {
+    applyPreset(130, 0.0, 8, 0.22, 0.14, 4, true);
+    if (!state.playing) { state.playing = true; syncUI(); }
+    $("exportStatus").textContent = "Kraftwerk / Krautrock Mode: ON (130 BPM)";
+  } else {
+    state.krautOn = false;
+    syncUI();
+    $("exportStatus").textContent = "Kraftwerk / Krautrock Mode: OFF";
+  }
 };
 
 function buildMp3Blob(chunksL, chunksR, sr) {
