@@ -8,19 +8,19 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #070b10; }
     canvas { width: 100% !important; height: 100% !important; }
   </style>
-<link rel="modulepreload" href="./lissajous-harmonograph-c2ee9952cb739b43.js" crossorigin="anonymous" integrity="sha384-oKTyng5E5z11cBZ+VhF1/1CM8BXliqf8EArV4z0zAFHr+czBwCql3zsUTLjNyfOW"><link rel="preload" href="./lissajous-harmonograph-8099946d11d04724_bg.wasm" crossorigin="anonymous" integrity="sha384-QycZyvDkspPjDIlyLZf1O5eDGGoqObYtBcB53TlgJcVCci3vKS6deVibjUGaGci0" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="./lissajous-harmonograph-b0d8f6f011e985da.js" crossorigin="anonymous" integrity="sha384-vchjt8/6YSnyFUadEutqij/gBPvmMhJzt4WbQNpD9uezWXsvB8032qMFjwszLUC1"><link rel="preload" href="./lissajous-harmonograph-c37233f6cf2f084d_bg.wasm" crossorigin="anonymous" integrity="sha384-BnjDFU71E3yvhc9u/w0VLdyo02yyXlUgSLi3/bodBvAH3xovnqBDoNYd0YZamAaF" as="fetch" type="application/wasm"></head>
 <body>
   <canvas id="the_canvas_id"></canvas>
 
 <script type="module">
-import init, * as bindings from './lissajous-harmonograph-c2ee9952cb739b43.js';
+import init, * as bindings from './lissajous-harmonograph-b0d8f6f011e985da.js';
 
 window.wasmBindings = bindings;
 
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: './lissajous-harmonograph-8099946d11d04724_bg.wasm' });
+    wasm = await init({ module_or_path: './lissajous-harmonograph-c37233f6cf2f084d_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;
