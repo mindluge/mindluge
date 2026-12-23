@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glazed AI Vocal Synth</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d0a16; }
+    canvas { width: 100% !important; height: 100% !important; }
+  </style>
+<link rel="modulepreload" href="./glazed-vocal-synth-7a591c2461e59dd6.js" crossorigin="anonymous" integrity="sha384-wSZW16MYhew56sgILmujtLnlT3TlXHKBoN9o2ZwyrIrY2btZ7sDsvRq45LuLOpxC"><link rel="preload" href="./glazed-vocal-synth-09e5538509d14699_bg.wasm" crossorigin="anonymous" integrity="sha384-OzL/XoCRMRnyf9pI7IPb1OrYMWVD1g5DHLddiLm7PC2Vp3NyK6tVPz1iIbnq6MOd" as="fetch" type="application/wasm"></head>
+<body>
+  <canvas id="the_canvas_id"></canvas>
+
+<script type="module">
+import init, * as bindings from './glazed-vocal-synth-7a591c2461e59dd6.js';
+
+window.wasmBindings = bindings;
+
+let wasm;
+try {
+
+    wasm = await init({ module_or_path: './glazed-vocal-synth-09e5538509d14699_bg.wasm' });
+} catch (error) {
+    dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
+    throw error;
+}
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script></body>
+</html>
