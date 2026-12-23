@@ -371,24 +371,29 @@ function ensureAudio() {
           if (hit) { wTime = 0.0; wBp1 = 0; wBp2 = 0; }
           wStep = (wStep + 1) % 16;
         }
-        if (wTime < 0.16) {
+        if (wTime < 0.24) {
           wTime += 1.0 / sr;
           const n = Math.random() * 2 - 1;
-          if (wTime < 0.085) {
-            // Rising air whoosh sweep before the snap
-            const u = wTime / 0.085;
-            const fSweep = 240 + u * u * 2400;
-            const alpha = Math.min(0.85, (TAU * fSweep) / sr);
-            wBp1 += alpha * (n - wBp1);
-            wBp2 += alpha * (wBp1 - wBp2);
-            whipSig = (wBp1 - wBp2) * u * 0.75;
+          if (wTime < 0.145) {
+            // 1. Accelerating leather-in-air whoosh sweep (180 Hz -> 3200 Hz)
+            const u = wTime / 0.145;
+            const fSweep = 180.0 + Math.pow(u, 2.2) * 3050.0;
+            const a1 = Math.min(0.88, (TAU * fSweep) / sr);
+            const a2 = Math.min(0.88, (TAU * (fSweep * 0.55)) / sr);
+            wBp1 += a1 * (n - wBp1);
+            wBp2 += a2 * (wBp1 - wBp2);
+            const airEnv = Math.sin(u * Math.PI * 0.85) * (0.25 + 0.85 * u * u);
+            whipSig = (wBp1 - wBp2) * airEnv * 1.45;
           } else {
-            // Supersonic whip crack transient
-            const tc = wTime - 0.085;
-            const snapEnv = Math.exp(-tc * 95.0);
-            const alphaHi = Math.min(0.92, (TAU * 3600.0) / sr);
-            wBp1 += alphaHi * (n - wBp1);
-            whipSig = ((n - wBp1) * 1.4 + Math.sin(TAU * 2850.0 * tc) * 0.35) * snapEnv * 1.15;
+            // 2. Pure broadband supersonic shockwave crack (no sine tone = zero metallic clink!)
+            const tc = wTime - 0.145;
+            const crackEnv = Math.exp(-tc * 135.0);
+            const tailEnv = Math.exp(-tc * 34.0);
+            const aLo = Math.min(0.85, (TAU * 750.0) / sr);
+            wBp1 += aLo * (n - wBp1);
+            const wideCrack = (n - wBp1 * 0.65);
+            const roomSlap = wBp1 * 0.45;
+            whipSig = Math.tanh((wideCrack * crackEnv * 2.2 + roomSlap * tailEnv * 0.75));
           }
           whipSig *= state.whipVol;
         }
