@@ -8,19 +8,19 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d0a16; }
     canvas { width: 100% !important; height: 100% !important; }
   </style>
-<link rel="modulepreload" href="./glazed-vocal-synth-1526e1b69fc23b04.js" crossorigin="anonymous" integrity="sha384-PnETzfFF3XMM1fYdoJRMSbDLC2GWOXOv6D6QeMYnwhGO6Nm3Mc+Cx+EecZRgczK9"><link rel="preload" href="./glazed-vocal-synth-c4ad47c2293be360_bg.wasm" crossorigin="anonymous" integrity="sha384-1vuHtQ1i6QPviFxbqOHo9ziwiur6kgu/JjbO11EL2xaFzbFR8Bpr9elHYDNgJzeP" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="./glazed-vocal-synth-7e3c0d14b82c690a.js" crossorigin="anonymous" integrity="sha384-JJeasn4eP3UcuXqLoVZhBje1oM5x62PL2cZ15C4p6SdlBtizv5QdYfXDgYnk2JTi"><link rel="preload" href="./glazed-vocal-synth-315d48cf15374eb0_bg.wasm" crossorigin="anonymous" integrity="sha384-nrsqfvOn8jPt91ye/oBXXDUnaKYyHEStHN3/Klz6xM/r2nLU5u8bAMMrxGq0+Cbe" as="fetch" type="application/wasm"></head>
 <body>
   <canvas id="the_canvas_id"></canvas>
 
 <script type="module">
-import init, * as bindings from './glazed-vocal-synth-1526e1b69fc23b04.js';
+import init, * as bindings from './glazed-vocal-synth-7e3c0d14b82c690a.js';
 
 window.wasmBindings = bindings;
 
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: './glazed-vocal-synth-c4ad47c2293be360_bg.wasm' });
+    wasm = await init({ module_or_path: './glazed-vocal-synth-315d48cf15374eb0_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;
