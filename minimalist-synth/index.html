@@ -181,7 +181,7 @@
     </div>
     <div class="row">
       <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.88rem;cursor:pointer;">
-        <input id="krautOn" type="checkbox"> Motorik Rhythm &amp; Analog Bass Engine
+        <input id="krautOn" type="checkbox" autocomplete="off"> Motorik Rhythm &amp; Analog Bass Engine
       </label>
     </div>
   </div>
@@ -552,7 +552,7 @@ function drawScope() {
   g.stroke();
   requestAnimationFrame(drawScope);
 }
-syncUI(); drawScope();
+state.krautOn = false; syncUI(); drawScope();
 </script>
 </body>
 </html>
