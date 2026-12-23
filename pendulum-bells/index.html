@@ -8,19 +8,19 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090c12; }
     canvas { width: 100% !important; height: 100% !important; }
   </style>
-<link rel="modulepreload" href="./pendulum-bells-49d3fc78c7c86651.js" crossorigin="anonymous" integrity="sha384-+VexcHB2gI46/o7YiTmWioxCG8c3cmFr6XWfhupV6Jb4r1vAT2zaTP4mRa45K1wQ"><link rel="preload" href="./pendulum-bells-5a6467701e940762_bg.wasm" crossorigin="anonymous" integrity="sha384-9BKNnzbl6zg2x69knZwtbyO5IGI1pHTRwjCQDlSipZO/nFkdr0KomlVLn9W4jGNd" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="./pendulum-bells-139c3ecff6fcbe10.js" crossorigin="anonymous" integrity="sha384-hZ4tDFtCkQUc5rm6HbBVUFJzC5FmUhZ8BOI+2T1TrfKieRjU4HAtfRz98DX9HqFt"><link rel="preload" href="./pendulum-bells-5606470c96dc8b57_bg.wasm" crossorigin="anonymous" integrity="sha384-MflcIhopTU6HZNwJTZEM/c56xZZfl5sJdVLi5j75tySEV1T8PpEEVYa4mSDQY8aZ" as="fetch" type="application/wasm"></head>
 <body>
   <canvas id="the_canvas_id"></canvas>
 
 <script type="module">
-import init, * as bindings from './pendulum-bells-49d3fc78c7c86651.js';
+import init, * as bindings from './pendulum-bells-139c3ecff6fcbe10.js';
 
 window.wasmBindings = bindings;
 
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: './pendulum-bells-5a6467701e940762_bg.wasm' });
+    wasm = await init({ module_or_path: './pendulum-bells-5606470c96dc8b57_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;
