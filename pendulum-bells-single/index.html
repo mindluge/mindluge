@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harmonic Pendulum Bells</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090c12; }
+    canvas { width: 100% !important; height: 100% !important; }
+  </style>
+<link rel="modulepreload" href="./pendulum-bells-75889f6b248213b7.js" crossorigin="anonymous" integrity="sha384-XuYIBAuug/gOBpCQ63ky1Ym3AlqTMw7ittbHeiOZ4d5j+ErXNlG39ZmooQUd7ITg"><link rel="preload" href="./pendulum-bells-35437ec2dc36508b_bg.wasm" crossorigin="anonymous" integrity="sha384-or9ENFlsLP7VG1CnGx+k1AHcq8j6HrM5ufBl1HfKBvuWKNjOeAvt1UWjd/60rUO9" as="fetch" type="application/wasm"></head>
+<body>
+  <canvas id="the_canvas_id"></canvas>
+
+<script type="module">
+import init, * as bindings from './pendulum-bells-75889f6b248213b7.js';
+
+window.wasmBindings = bindings;
+
+let wasm;
+try {
+
+    wasm = await init({ module_or_path: './pendulum-bells-35437ec2dc36508b_bg.wasm' });
+} catch (error) {
+    dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
+    throw error;
+}
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script></body>
+</html>
