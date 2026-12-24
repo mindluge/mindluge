@@ -252,11 +252,9 @@ function generateSingleLineKolam(N, shape, complexity) {
   }
 
   const mainCycle = res.cycles.sort((a, b) => b.length - a.length)[0] || [];
-  const scale = (canvas.width * 0.72) / Math.max(2, N);
-  const cx = canvas.width * 0.5, cy = canvas.height * 0.5;
   loopPts = mainCycle.map(id => {
     const p = res.posMap.get(id);
-    return { x: cx + p.c * scale, y: cy + p.r * scale };
+    return { r: p.r, c: p.c };
   });
   $("loopBadge").textContent = res.cycles.length === 1
     ? `1 Continuous Unbroken Line (${loopPts.length} nodes)`
@@ -387,14 +385,11 @@ function drawKolam() {
     drawOrnamentalFrame(cx, cy, outerR, pal, frameProg, mode === "full");
   }
 
-  // Remap loopPts cleanly to active scaleFactor so the single-line core sits centered inside the lotus frame
-  const ratio = scaleFactor / 0.72;
-
   if ($("showDots").checked) {
-    ctx.fillStyle = "rgba(253, 246, 236, 0.82)";
+    ctx.fillStyle = "rgba(253, 246, 236, 0.88)";
     for (const d of dots) {
       ctx.beginPath();
-      ctx.arc(cx + d.c * scale, cy + d.r * scale, Math.max(3.2, scale * 0.088), 0, Math.PI * 2);
+      ctx.arc(cx + d.c * scale, cy + d.r * scale, Math.max(3.5, scale * 0.095), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -411,9 +406,9 @@ function drawKolam() {
     const p3 = loopPts[(i + 2) % M];
     for (let s = 0; s < sub; s++) {
       const t = s / sub, t2 = t * t, t3 = t2 * t;
-      const gx = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
-      const gy = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
-      smooth.push({ x: cx + (gx - cx) * ratio, y: cy + (gy - cy) * ratio });
+      const gc = 0.5 * ((2 * p1.c) + (-p0.c + p2.c) * t + (2 * p0.c - 5 * p1.c + 4 * p2.c - p3.c) * t2 + (-p0.c + 3 * p1.c - 3 * p2.c + p3.c) * t3);
+      const gr = 0.5 * ((2 * p1.r) + (-p0.r + p2.r) * t + (2 * p0.r - 5 * p1.r + 4 * p2.r - p3.r) * t2 + (-p0.r + 3 * p1.r - 3 * p2.r + p3.r) * t3);
+      smooth.push({ x: cx + gc * scale, y: cy + gr * scale });
     }
   }
   smooth.push(smooth[0]);
@@ -492,7 +487,9 @@ $("pngBtn").onclick = () => {
 
 $("svgBtn").onclick = () => {
   if (loopPts.length < 3) return;
-  const d = loopPts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ") + " Z";
+  const N = Number($("gridSize").value);
+  const sc = (canvas.width * 0.68) / Math.max(2, N);
+  const d = loopPts.map((p, i) => `${i === 0 ? "M" : "L"}${(450 + p.c * sc).toFixed(1)},${(450 + p.r * sc).toFixed(1)}`).join(" ") + " Z";
   const svg = `<svg xmlns="http://w3.org" viewBox="0 0 900 900" width="900" height="900"><rect width="900" height="900" fill="#1c0f0c"/><path d="${d}" fill="none" stroke="#fdf8f0" stroke-width="${$("lineWidth").value}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const a = document.createElement("a");
   a.download = `kolam_single_line_${$("gridSize").value}x${$("gridSize").value}.svg`;
