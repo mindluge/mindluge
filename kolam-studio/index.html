@@ -109,8 +109,8 @@
     </div>
     <div class="slider-row">
       <span>Draw Speed</span>
-      <input id="drawSpeed" type="range" min="1" max="12" step="1" value="5">
-      <span id="speedVal" style="text-align:right;color:var(--muted);">5x</span>
+      <input id="drawSpeed" type="range" min="0.2" max="8" step="0.2" value="2">
+      <span id="speedVal" style="text-align:right;color:var(--muted);">2x</span>
     </div>
     <div class="slider-row">
       <span>Line Thickness</span>
@@ -553,7 +553,7 @@ function animateKolam() {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
     const spd = Number($("drawSpeed").value);
-    const rate = autoEnabled ? (0.042 * spd * 0.33) : (0.14 * spd);
+    const rate = autoEnabled ? (0.011 * spd) : (0.036 * spd);
     drawProg = Math.min(1.0, drawProg + rate * dt);
     drawKolam();
     if (drawProg < 1.0) {
