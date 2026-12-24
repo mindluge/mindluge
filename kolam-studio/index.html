@@ -1,3 +1,16 @@
+$("autoBtn").onclick = () => {
+  autoEnabled = !autoEnabled;
+  if (!autoEnabled) {
+    if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+    $("autoBtn").textContent = "Auto-Cycle: OFF";
+    $("autoBtn").classList.remove("primary");
+  } else {
+    $("autoBtn").textContent = "Auto-Cycle: ON";
+    $("autoBtn").classList.add("primary");
+    nextIteration();
+  }
+};
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -64,7 +77,7 @@
     </div>
     <div class="row">
       <button id="redrawBtn" style="flex:1;">Animate Draw</button>
-      <button id="autoBtn" style="flex:1;">Auto-Cycle (5s): OFF</button>
+      <button id="autoBtn" style="flex:1;">Auto-Cycle: OFF</button>
     </div>
     <div class="row">
       <label style="font-size:0.84rem;width:100%;">Artwork Detail
@@ -153,6 +166,7 @@ let loopPts = [];
 let drawProg = 1.0;
 let animId = null;
 let autoTimer = null;
+let autoEnabled = false;
 let iterCount = 0;
 
 function mulberry32(seed) {
@@ -519,11 +533,19 @@ function drawKolam() {
 
 function animateKolam() {
   if (animId) cancelAnimationFrame(animId);
+  if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
   drawProg = 0.01;
   const step = () => {
-    drawProg = Math.min(1.0, drawProg + 0.004 * Number($("drawSpeed").value));
+    const pace = autoEnabled ? (1.0 / 3.0) : 1.0;
+    drawProg = Math.min(1.0, drawProg + 0.004 * Number($("drawSpeed").value) * pace);
     drawKolam();
-    if (drawProg < 1.0) animId = requestAnimationFrame(step);
+    if (drawProg < 1.0) {
+      animId = requestAnimationFrame(step);
+    } else if (autoEnabled) {
+      autoTimer = setTimeout(() => {
+        if (autoEnabled) nextIteration();
+      }, 3000);
+    }
   };
   animId = requestAnimationFrame(step);
 }
@@ -587,12 +609,12 @@ $("autoBtn").onclick = () => {
   if (autoTimer) {
     clearInterval(autoTimer);
     autoTimer = null;
-    $("autoBtn").textContent = "Auto-Cycle (5s): OFF";
+    $("autoBtn").textContent = "Auto-Cycle: OFF";
     $("autoBtn").classList.remove("primary");
   } else {
     nextIteration();
     autoTimer = setInterval(nextIteration, 5000);
-    $("autoBtn").textContent = "Auto-Cycle (5s): ON";
+    $("autoBtn").textContent = "Auto-Cycle: ON";
     $("autoBtn").classList.add("primary");
   }
 };
