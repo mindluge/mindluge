@@ -149,6 +149,32 @@ $("autoBtn").onclick = () => {
       </label>
     </div>
     <hr class="sep">
+    <h2>Harmonium &amp; Tanpura</h2>
+    <div class="row">
+      <button id="harmBtn" style="flex:1;">Harmonium: OFF</button>
+      <select id="ragaSel" style="flex:1;">
+        <option value="yaman" selected>Raga Yaman (Evening)</option>
+        <option value="bhupali">Raga Bhupali (Pentatonic)</option>
+        <option value="bhairav">Raga Bhairav (Morning)</option>
+        <option value="manual">Manual Keys Only</option>
+      </select>
+    </div>
+    <div class="slider-row">
+      <span>Harmonium Vol</span>
+      <input id="harmVol" type="range" min="0.0" max="0.8" step="0.02" value="0.32">
+      <span id="harmVolVal" style="text-align:right;color:var(--muted);">0.32</span>
+    </div>
+    <div id="sargamKeys" style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-bottom:0.55rem;">
+      <button data-deg="0" style="padding:0.45rem 0;font-size:0.76rem;" title="Key A">Sa</button>
+      <button data-deg="1" style="padding:0.45rem 0;font-size:0.76rem;" title="Key S">Re</button>
+      <button data-deg="2" style="padding:0.45rem 0;font-size:0.76rem;" title="Key D">Ga</button>
+      <button data-deg="3" style="padding:0.45rem 0;font-size:0.76rem;" title="Key F">Ma</button>
+      <button data-deg="4" style="padding:0.45rem 0;font-size:0.76rem;" title="Key G">Pa</button>
+      <button data-deg="5" style="padding:0.45rem 0;font-size:0.76rem;" title="Key H">Dha</button>
+      <button data-deg="6" style="padding:0.45rem 0;font-size:0.76rem;" title="Key J">Ni</button>
+      <button data-deg="7" style="padding:0.45rem 0;font-size:0.76rem;" title="Key K">Sa'</button>
+    </div>
+    <hr class="sep">
     <h2>Export</h2>
     <div class="row">
       <button id="pngBtn" style="flex:1;">Save PNG</button>
@@ -534,10 +560,14 @@ function drawKolam() {
 function animateKolam() {
   if (animId) cancelAnimationFrame(animId);
   if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
-  drawProg = 0.01;
-  const step = () => {
-    const pace = autoEnabled ? (1.0 / 3.0) : 1.0;
-    drawProg = Math.min(1.0, drawProg + 0.004 * Number($("drawSpeed").value) * pace);
+  drawProg = 0.005;
+  let lastTs = performance.now();
+  const step = (now) => {
+    const dt = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+    const spd = Number($("drawSpeed").value);
+    const rate = autoEnabled ? (0.042 * spd * 0.33) : (0.14 * spd);
+    drawProg = Math.min(1.0, drawProg + rate * dt);
     drawKolam();
     if (drawProg < 1.0) {
       animId = requestAnimationFrame(step);
@@ -651,6 +681,136 @@ $("svgBtn").onclick = () => {
 };
 
 rebuild(true);
+
+// --- Interactive Indian Harmonium & Tanpura Synthesizer ---
+const RAGAS = {
+  yaman:, // Kalyan / Lydian
+  bhupali:, // Major Pentatonic
+  bhairav:, // Double Harmonic Major
+  manual:,
+};
+let hCtx = null, hMaster = null, harmOn = false, ragaTimer = null, ragaStep = 0;
+const SA_HZ = 146.83; // D3 warm traditional vocal/harmonium Sa
+
+function ensureHarmonium() {
+  if (hCtx) {
+    if (hCtx.state === "suspended") hCtx.resume();
+    return;
+  }
+  hCtx = new (window.AudioContext || window.webkitAudioContext)();
+  hMaster = hCtx.createGain();
+  hMaster.gain.value = Number($("harmVol").value);
+
+  // Wooden harmonium body filter + warm room delay
+  const bodyLP = hCtx.createBiquadFilter();
+  bodyLP.type = "lowpass";
+  bodyLP.frequency.value = 1150;
+  bodyLP.Q.value = 1.4;
+
+  const delay = hCtx.createDelay();
+  delay.delayTime.value = 0.24;
+  const fb = hCtx.createGain();
+  fb.gain.value = 0.28;
+  delay.connect(fb); fb.connect(delay);
+
+  bodyLP.connect(hMaster);
+  bodyLP.connect(delay);
+  delay.connect(hMaster);
+  hMaster.connect(hCtx.destination);
+  hCtx._body = bodyLP;
+
+  // Continuous soft Tanpura Sa + Pa reed drone
+  for (const ratio of [0.5, 1.0, 1.498]) {
+    const osc = hCtx.createOscillator();
+    const g = hCtx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.value = SA_HZ * ratio;
+    g.gain.value = ratio === 0.5 ? 0.09 : 0.055;
+    osc.connect(g);
+    g.connect(bodyLP);
+    osc.start();
+  }
+}
+
+function playHarmoniumNote(degIdx, durSec = 1.1) {
+  ensureHarmonium();
+  const scale = RAGAS[$("ragaSel").value] || RAGAS.yaman;
+  const semi = scale[degIdx % scale.length];
+  const freq = SA_HZ * 2.0 * Math.pow(2, semi / 12);
+  const now = hCtx.currentTime;
+
+  // Highlight active Sargam key
+  const btns = document.querySelectorAll("#sargamKeys button");
+  btns.forEach((b, i) => b.classList.toggle("primary", i === (degIdx % 8)));
+
+  // Double-reed chorus (fundamental + slightly detuned coupler reed + warm octave reed)
+  const noteGain = hCtx.createGain();
+  noteGain.gain.setValueAtTime(0.001, now);
+  noteGain.gain.linearRampToValueAtTime(0.22, now + 0.09);
+  noteGain.gain.setTargetAtTime(0.0008, now + durSec * 0.72, 0.22);
+
+  for (const [mult, detune, amp] of [[1.0, -4, 0.55], [1.0, 5, 0.55], [2.0, 2, 0.22]]) {
+    const o = hCtx.createOscillator();
+    const og = hCtx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(freq * mult, now);
+    o.detune.setValueAtTime(detune, now);
+    og.gain.value = amp;
+    o.connect(og);
+    og.connect(noteGain);
+    o.start(now);
+    o.stop(now + durSec + 0.65);
+  }
+  noteGain.connect(hCtx._body);
+}
+
+function stepRagaMelody() {
+  if (!harmOn || $("ragaSel").value === "manual") return;
+  const motif =;
+  const deg = motif[ragaStep % motif.length];
+  playHarmoniumNote(deg, 1.35);
+  ragaStep++;
+}
+
+$("harmBtn").onclick = () => {
+  harmOn = !harmOn;
+  if (harmOn) {
+    ensureHarmonium();
+    hMaster.gain.setTargetAtTime(Number($("harmVol").value), hCtx.currentTime, 0.08);
+    $("harmBtn").textContent = "Harmonium: ON";
+    $("harmBtn").classList.add("primary");
+    stepRagaMelody();
+    if (!ragaTimer) ragaTimer = setInterval(stepRagaMelody, 1450);
+  } else {
+    if (hMaster && hCtx) hMaster.gain.setTargetAtTime(0.0, hCtx.currentTime, 0.08);
+    if (ragaTimer) { clearInterval(ragaTimer); ragaTimer = null; }
+    $("harmBtn").textContent = "Harmonium: OFF";
+    $("harmBtn").classList.remove("primary");
+    document.querySelectorAll("#sargamKeys button").forEach(b => b.classList.remove("primary"));
+  }
+};
+
+$("harmVol").oninput = () => {
+  $("harmVolVal").textContent = Number($("harmVol").value).toFixed(2);
+  if (hMaster && hCtx && harmOn) hMaster.gain.setTargetAtTime(Number($("harmVol").value), hCtx.currentTime, 0.05);
+};
+
+document.querySelectorAll("#sargamKeys button").forEach(btn => {
+  btn.onclick = () => {
+    if (!harmOn) $("harmBtn").click();
+    playHarmoniumNote(Number(btn.dataset.deg), 1.2);
+  };
+});
+
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  const idx = "asdfghjk".indexOf(e.key.toLowerCase());
+  if (idx !== -1) {
+    if (!harmOn) $("harmBtn").click();
+    playHarmoniumNote(idx, 1.2);
+  }
+});
+
 </script>
 </body>
 </html>
