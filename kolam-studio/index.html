@@ -11,15 +11,22 @@
     --btn-bg: #331b16; --btn-hover: #4a261f;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 1.1rem; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, sans-serif; }
-  .shell { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: 1fr 295px; gap: 1rem; }
-  @media (max-width: 820px) { .shell { grid-template-columns: 1fr; } }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; }
-  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.85rem; }
-  h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
-  h2 { margin: 0 0 0.6rem; font-size: 0.92rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
-  .back { color: var(--muted); text-decoration: none; font-size: 0.84rem; }
-  canvas { width: 100%; aspect-ratio: 1 / 1; max-height: 640px; background: #1c0f0c; border: 2px solid var(--border); border-radius: 12px; display: block; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, sans-serif; }
+  .shell { width: 100vw; height: 100vh; display: grid; grid-template-columns: 1fr 310px; gap: 0.75rem; padding: 0.75rem; }
+  .shell.zen { grid-template-columns: 1fr; }
+  .shell.zen .controls-panel { display: none; }
+  @media (max-width: 820px) {
+    html, body { overflow: auto; }
+    .shell { height: auto; min-height: 100vh; grid-template-columns: 1fr; }
+  }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 0.95rem; overflow-y: auto; }
+  .canvas-panel { display: flex; flex-direction: column; overflow: hidden; }
+  .canvas-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.65rem; flex-shrink: 0; }
+  h1 { margin: 0; font-size: 1.15rem; color: var(--accent); }
+  h2 { margin: 0 0 0.55rem; font-size: 0.9rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+  .back { color: var(--muted); text-decoration: none; font-size: 0.82rem; }
+  canvas { background: #1c0f0c; border: 2px solid var(--border); border-radius: 12px; display: block; }
   .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.6rem; }
   .slider-row { display: grid; grid-template-columns: 118px 1fr 48px; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; font-size: 0.85rem; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
@@ -32,17 +39,22 @@
 </head>
 <body>
 <div class="shell">
-  <div class="panel">
+  <div class="panel canvas-panel">
     <div class="topbar">
       <div>
         <h1>Kolam Studio (Single-Line Sikku Kolam)</h1>
         <a class="back" href="../">&larr; Back to mindluge lab</a>
       </div>
-      <span id="loopBadge" class="badge">1 Continuous Unbroken Line</span>
+      <div style="display:flex;align-items:center;gap:0.5rem;">
+        <span id="loopBadge" class="badge">1 Continuous Unbroken Line</span>
+        <button id="zenBtn" title="Toggle Full-Window Canvas">Hide Controls</button>
+      </div>
     </div>
-    <canvas id="kolamCanvas" width="900" height="900"></canvas>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="kolamCanvas" width="900" height="900"></canvas>
+    </div>
   </div>
-  <div class="panel">
+  <div class="panel controls-panel">
     <h2>Kolam Catalog (10,000+ Patterns)</h2>
     <div class="row">
       <button id="prevBtn">&larr; Prev</button>
@@ -528,7 +540,32 @@ function rebuild(animate = true) {
   if (animate) animateKolam(); else { drawProg = 1.0; drawKolam(); }
 }
 
-$("prevBtn").onclick = () => { $("seedInput").value = Math.max(1, Number($("seedInput").value) - 1); rebuild(true); };
+$("prevBtn").onclick = () => { $("seedInput").value = Math.max(1, Number($("seedInput").value) - 1); function fitCanvasToWindow() {
+  const wrap = document.getElementById("canvasWrap");
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  const cssSize = Math.max(260, Math.floor(Math.min(rect.width, rect.height) - 4));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.style.width = cssSize + "px";
+  canvas.style.height = cssSize + "px";
+  const pxSize = Math.floor(cssSize * dpr);
+  if (canvas.width !== pxSize || canvas.height !== pxSize) {
+    canvas.width = pxSize;
+    canvas.height = pxSize;
+  }
+  drawKolam();
+}
+
+document.getElementById("zenBtn").onclick = () => {
+  const shell = document.querySelector(".shell");
+  const isZen = shell.classList.toggle("zen");
+  document.getElementById("zenBtn").textContent = isZen ? "Show Controls" : "Hide Controls";
+  fitCanvasToWindow();
+};
+
+window.addEventListener("resize", fitCanvasToWindow);
+fitCanvasToWindow();
+rebuild(true); };
 $("nextBtn").onclick = () => { $("seedInput").value = Math.min(10000, Number($("seedInput").value) + 1); rebuild(true); };
 function nextIteration() {
   iterCount++;
