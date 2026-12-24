@@ -51,7 +51,8 @@
       <button id="newBtn" class="primary" style="flex:1;">Random</button>
     </div>
     <div class="row">
-      <button id="redrawBtn" style="width:100%;">Animate Full Drawing</button>
+      <button id="redrawBtn" style="flex:1;">Animate Draw</button>
+      <button id="autoBtn" style="flex:1;">Auto-Cycle (5s): OFF</button>
     </div>
     <div class="row">
       <label style="font-size:0.84rem;width:100%;">Artwork Detail
@@ -139,6 +140,8 @@ let dots = [];
 let loopPts = [];
 let drawProg = 1.0;
 let animId = null;
+let autoTimer = null;
+let iterCount = 0;
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -322,8 +325,9 @@ function drawOrnamentalFrame(cx, cy, maxR, pal, prog, includeLamps) {
   ctx.save();
   ctx.globalAlpha = Math.min(1.0, prog * 1.4);
 
-  const primary = pal === "rice" ? "#fdf8f0" : pal === "turmeric" ? "#facc15" : pal === "terracotta" ? "#fb923c" : "#fde047";
-  const accent  = pal === "rice" ? "#b91c1c" : pal === "turmeric" ? "#dc2626" : pal === "terracotta" ? "#9a3412" : "#ec4899";
+  const hueShift = (iterCount * 47) % 360;
+  const primary = pal === "rice" ? (iterCount === 0 ? "#fdf8f0" : `hsl(${(42 + hueShift) % 360}, 85%, 82%)`) : pal === "turmeric" ? `hsl(${(46 + hueShift * 0.35) % 360}, 95%, 62%)` : pal === "terracotta" ? `hsl(${(24 + hueShift * 0.4) % 360}, 90%, 64%)` : `hsl(${(52 + hueShift) % 360}, 92%, 68%)`;
+  const accent  = `hsl(${(355 + hueShift) % 360}, 82%, 52%)`;
   const fillCol = pal === "rice" ? "rgba(185, 28, 28, 0.22)" : pal === "turmeric" ? "rgba(234, 88, 12, 0.25)" : pal === "terracotta" ? "rgba(217, 119, 6, 0.24)" : "rgba(168, 85, 247, 0.22)";
 
   // 1. Outer Lotus Petal Ring (16 petals blooming outward around the Sikku core)
@@ -475,7 +479,7 @@ function drawKolam() {
   ctx.lineJoin = "round";
 
   if (pal === "rice") {
-    ctx.strokeStyle = "#fdf8f0";
+    ctx.strokeStyle = iterCount === 0 ? "#fdf8f0" : `hsl(${(38 + (iterCount * 47) % 360) % 360}, 88%, 84%)`;
     ctx.beginPath();
     ctx.moveTo(smooth[0].x, smooth[0].y);
     for (let i = 1; i < maxIdx; i++) ctx.lineTo(smooth[i].x, smooth[i].y);
@@ -483,9 +487,9 @@ function drawKolam() {
   } else {
     for (let i = 1; i < maxIdx; i++) {
       const u = i / smooth.length;
-      if (pal === "turmeric") ctx.strokeStyle = u < 0.5 ? "#facc15" : "#ef4444";
+      if (pal === "turmeric") ctx.strokeStyle = u < 0.5 ? `hsl(${(48 + (iterCount * 47)) % 360}, 94%, 60%)` : `hsl(${(4 + (iterCount * 47)) % 360}, 86%, 56%)`;
       else if (pal === "terracotta") ctx.strokeStyle = `hsl(${18 + u * 26}, 88%, 58%)`;
-      else ctx.strokeStyle = `hsl(${(u * 360) % 360}, 85%, 60%)`;
+      else ctx.strokeStyle = `hsl(${(u * 360 + iterCount * 53) % 360}, 86%, 62%)`;
       ctx.beginPath();
       ctx.moveTo(smooth[i - 1].x, smooth[i - 1].y);
       ctx.lineTo(smooth[i].x, smooth[i].y);
@@ -526,7 +530,32 @@ function rebuild(animate = true) {
 
 $("prevBtn").onclick = () => { $("seedInput").value = Math.max(1, Number($("seedInput").value) - 1); rebuild(true); };
 $("nextBtn").onclick = () => { $("seedInput").value = Math.min(10000, Number($("seedInput").value) + 1); rebuild(true); };
-$("newBtn").onclick = () => { $("seedInput").value = Math.floor(Math.random() * 10000) + 1; rebuild(true); };
+function nextIteration() {
+  iterCount++;
+  $("seedInput").value = Math.floor(Math.random() * 10000) + 1;
+  const pals = ["rice", "turmeric", "diwali", "terracotta"];
+  $("paletteSel").value = pals[iterCount % pals.length];
+  const shapes = ["diamond", "star", "square", "octagon", "cross", "damaru"];
+  if (iterCount % 2 === 0) {
+    $("gridShape").value = shapes[(iterCount / 2) % shapes.length];
+  }
+  rebuild(true);
+}
+
+$("newBtn").onclick = () => nextIteration();
+$("autoBtn").onclick = () => {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    $("autoBtn").textContent = "Auto-Cycle (5s): OFF";
+    $("autoBtn").classList.remove("primary");
+  } else {
+    nextIteration();
+    autoTimer = setInterval(nextIteration, 5000);
+    $("autoBtn").textContent = "Auto-Cycle (5s): ON";
+    $("autoBtn").classList.add("primary");
+  }
+};
 $("seedInput").onchange = () => rebuild(true);
 $("redrawBtn").onclick = () => animateKolam();
 $("artMode").onchange = () => drawKolam();
