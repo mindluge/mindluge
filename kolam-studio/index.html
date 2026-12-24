@@ -157,47 +157,51 @@ function generateSingleLineKolam(N, shape, complexity) {
   }
 
   function traceLoops() {
-    const edgeId = (r, c, side) => {
-      if (side === 0) return `H:${r - 0.5},${c}`;
-      if (side === 2) return `H:${r + 0.5},${c}`;
-      if (side === 3) return `V:${r},${c - 0.5}`;
-      return `V:${r},${c + 0.5}`;
-    };
+    // Each dot (r,c) has 4 distinct corner nodes around it: 0=NE, 1=SE, 2=SW, 3=NW
+    const cid = (r, c, q) => `${r},${c}:${q}`;
     const adj = new Map();
-    const link = (a, b) => {
-      if (!adj.has(a)) adj.set(a, []);
-      if (!adj.has(b)) adj.set(b, []);
-      adj.get(a).push(b);
-      adj.get(b).push(a);
-    };
     const posMap = new Map();
-    const setPos = (id, r, c) => posMap.set(id, { r, c });
+    const link = (u, v) => {
+      adj.get(u).push(v);
+      adj.get(v).push(u);
+    };
+    const unlink = (u, v) => {
+      adj.set(u, adj.get(u).filter(x => x !== v));
+      adj.set(v, adj.get(v).filter(x => x !== u));
+    };
 
+    const qOff = [[-0.42, 0.42], [0.42, 0.42], [0.42, -0.42], [-0.42, -0.42]];
     for (const { r, c } of dots) {
-      const eT = edgeId(r, c, 0), eR = edgeId(r, c, 1), eB = edgeId(r, c, 2), eL = edgeId(r, c, 3);
-      setPos(eT, r - 0.5, c); setPos(eR, r, c + 0.5); setPos(eB, r + 0.5, c); setPos(eL, r, c - 0.5);
-      link(eT, eR); link(eR, eB); link(eB, eL); link(eL, eT);
+      for (let q = 0; q < 4; q++) {
+        const id = cid(r, c, q);
+        adj.set(id, []);
+        posMap.set(id, { r: r + qOff[q][0], c: c + qOff[q][1] });
+      }
+      // Default closed loop around dot (r,c): NE-SE-SW-NW-NE
+      link(cid(r, c, 0), cid(r, c, 1));
+      link(cid(r, c, 1), cid(r, c, 2));
+      link(cid(r, c, 2), cid(r, c, 3));
+      link(cid(r, c, 3), cid(r, c, 0));
     }
 
-    const swapGate = (a1, b1, a2, b2) => {
-      const replace = (u, oldV, newV) => {
-        const arr = adj.get(u);
-        const idx = arr.indexOf(oldV);
-        if (idx !== -1) arr[idx] = newV;
-      };
-      replace(a1, b1, b2); replace(b1, a1, a2);
-      replace(a2, b2, b1); replace(b2, a2, a1);
-    };
-
+    // Horizontal crossing gate between (r,c) [NE=0, SE=1] and (r,c+1) [NW=3, SW=2] -> figure-8 weave!
     for (const [k, isCross] of hGates.entries()) {
       if (!isCross) continue;
       const [r, c] = k.split(",").map(Number);
-      swapGate(edgeId(r, c, 0), edgeId(r, c, 1), edgeId(r, c + 1, 2), edgeId(r, c + 1, 3));
+      const a0 = cid(r, c, 0), a1 = cid(r, c, 1);
+      const b3 = cid(r, c + 1, 3), b2 = cid(r, c + 1, 2);
+      unlink(a0, a1); unlink(b3, b2);
+      link(a0, b2); link(a1, b3);
     }
+
+    // Vertical crossing gate between (r,c) [SE=1, SW=2] and (r+1,c) [NE=0, NW=3] -> figure-8 weave!
     for (const [k, isCross] of vGates.entries()) {
       if (!isCross) continue;
       const [r, c] = k.split(",").map(Number);
-      swapGate(edgeId(r, c, 1), edgeId(r, c, 2), edgeId(r + 1, c, 3), edgeId(r + 1, c, 0));
+      const a1 = cid(r, c, 1), a2 = cid(r, c, 2);
+      const b0 = cid(r + 1, c, 0), b3 = cid(r + 1, c, 3);
+      unlink(a1, a2); unlink(b0, b3);
+      link(a1, b3); link(a2, b0);
     }
 
     const visited = new Set();
@@ -218,15 +222,16 @@ function generateSingleLineKolam(N, shape, complexity) {
     return { cycles, posMap };
   }
 
+  // Merge separate cycles by toggling gates that bridge two distinct cycles until 1 single continuous loop covers all dots!
   let res = traceLoops();
   let guard = 0;
-  while (res.cycles.length > 1 && guard++ < 400) {
+  while (res.cycles.length > 1 && guard++ < 600) {
     const comp = new Map();
     res.cycles.forEach((cyc, idx) => cyc.forEach(node => comp.set(node, idx)));
     let merged = false;
     for (const [k, val] of hGates.entries()) {
       const [r, c] = k.split(",").map(Number);
-      const cA = comp.get(`H:${r - 0.5},${c}`), cB = comp.get(`H:${r + 0.5},${c + 1}`);
+      const cA = comp.get(`${r},${c}:0`), cB = comp.get(`${r},${c + 1}:3`);
       if (cA !== undefined && cB !== undefined && cA !== cB) {
         hGates.set(k, !val);
         merged = true; break;
@@ -235,7 +240,7 @@ function generateSingleLineKolam(N, shape, complexity) {
     if (!merged) {
       for (const [k, val] of vGates.entries()) {
         const [r, c] = k.split(",").map(Number);
-        const cA = comp.get(`V:${r},${c + 0.5}`), cB = comp.get(`V:${r + 1},${c - 0.5}`);
+        const cA = comp.get(`${r},${c}:1`), cB = comp.get(`${r + 1},${c}:0`);
         if (cA !== undefined && cB !== undefined && cA !== cB) {
           vGates.set(k, !val);
           merged = true; break;
