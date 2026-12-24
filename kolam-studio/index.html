@@ -476,8 +476,8 @@ function drawKolam() {
   const cx = canvas.width * 0.5, cy = canvas.height * 0.5;
 
   // Stage 1 (0.0 -> 0.65): Central single-continuous-line Kambi Kolam; Stage 2 (0.65 -> 1.0): Outer lotus, Kaavi border & corner lamps
-  const coreProg = mode === "pure" ? drawProg : Math.min(1.0, drawProg / 0.85);
-  const frameProg = mode === "pure" ? 0.0 : Math.max(0.0, (drawProg - 0.85) / 0.15);
+  const coreProg = drawProg;
+  const frameProg = mode === "pure" ? 0.0 : Math.max(0.0, (drawProg - 0.25) / 0.75);
 
   if (mode !== "pure") {
     const outerR = canvas.width * 0.385;
@@ -554,7 +554,7 @@ function animateKolam() {
     lastTs = now;
     const spd = Number($("drawSpeed").value);
     // At 1x speed: ~12.5 seconds to draw full artwork (10.6s inner single-line + 1.9s lotus/Kaavi/lamps)
-    const rate = 0.08 * spd;
+    const rate = 0.065 * spd;
     drawProg = Math.min(1.0, drawProg + rate * dt);
     drawKolam();
     if (drawProg < 1.0) {
@@ -684,7 +684,7 @@ const RAGAS = {
   manual: Array.of(0, 2, 4, 5, 7, 9, 11, 12),
 };
 let hCtx = null, hMaster = null, harmOn = false, ragaTimer = null, ragaStep = 0;
-const SA_HZ = 146.83; // D3 warm traditional vocal/harmonium Sa
+const SA_HZ = 130.81; // C3 deep warm traditional harmonium Sa
 
 function ensureHarmonium() {
   if (hCtx) {
@@ -698,7 +698,7 @@ function ensureHarmonium() {
   // Wooden harmonium body filter + warm room delay
   const bodyLP = hCtx.createBiquadFilter();
   bodyLP.type = "lowpass";
-  bodyLP.frequency.value = 1150;
+  bodyLP.frequency.value = 680;
   bodyLP.Q.value = 1.4;
 
   const delay = hCtx.createDelay();
@@ -730,7 +730,7 @@ function playHarmoniumNote(degIdx, durSec = 1.1) {
   ensureHarmonium();
   const scale = RAGAS[$("ragaSel").value] || RAGAS.yaman;
   const semi = scale[degIdx % scale.length];
-  const freq = SA_HZ * 2.0 * Math.pow(2, semi / 12);
+  const freq = SA_HZ * Math.pow(2, semi / 12);
   const now = hCtx.currentTime;
 
   // Highlight active Sargam key
@@ -740,10 +740,10 @@ function playHarmoniumNote(degIdx, durSec = 1.1) {
   // Double-reed chorus (fundamental + slightly detuned coupler reed + warm octave reed)
   const noteGain = hCtx.createGain();
   noteGain.gain.setValueAtTime(0.001, now);
-  noteGain.gain.linearRampToValueAtTime(0.22, now + 0.09);
-  noteGain.gain.setTargetAtTime(0.0008, now + durSec * 0.72, 0.22);
+  noteGain.gain.linearRampToValueAtTime(0.20, now + 0.45);
+  noteGain.gain.setTargetAtTime(0.0008, now + durSec * 0.75, 0.55);
 
-  for (const [mult, detune, amp] of [[1.0, -4, 0.55], [1.0, 5, 0.55], [2.0, 2, 0.22]]) {
+  for (const [mult, detune, amp] of [[0.5, -3, 0.42], [1.0, -4, 0.52], [1.0, 4, 0.52]]) {
     const o = hCtx.createOscillator();
     const og = hCtx.createGain();
     o.type = "sawtooth";
@@ -753,7 +753,7 @@ function playHarmoniumNote(degIdx, durSec = 1.1) {
     o.connect(og);
     og.connect(noteGain);
     o.start(now);
-    o.stop(now + durSec + 0.65);
+    o.stop(now + durSec + 1.6);
   }
   noteGain.connect(hCtx._body);
 }
@@ -762,7 +762,7 @@ function stepRagaMelody() {
   if (!harmOn || $("ragaSel").value === "manual") return;
   const motif = Array.of(0, 2, 4, 3, 4, 6, 7, 6, 4, 2, 1, 0);
   const deg = motif[ragaStep % motif.length];
-  playHarmoniumNote(deg, 1.35);
+  playHarmoniumNote(deg, 3.2);
   ragaStep++;
 }
 
@@ -774,7 +774,7 @@ $("harmBtn").onclick = () => {
     $("harmBtn").textContent = "Harmonium: ON";
     $("harmBtn").classList.add("primary");
     stepRagaMelody();
-    if (!ragaTimer) ragaTimer = setInterval(stepRagaMelody, 1450);
+    if (!ragaTimer) ragaTimer = setInterval(stepRagaMelody, 3600);
   } else {
     if (hMaster && hCtx) hMaster.gain.setTargetAtTime(0.0, hCtx.currentTime, 0.08);
     if (ragaTimer) { clearInterval(ragaTimer); ragaTimer = null; }
@@ -792,7 +792,7 @@ $("harmVol").oninput = () => {
 document.querySelectorAll("#sargamKeys button").forEach(btn => {
   btn.onclick = () => {
     if (!harmOn) $("harmBtn").click();
-    playHarmoniumNote(Number(btn.dataset.deg), 1.2);
+    playHarmoniumNote(Number(btn.dataset.deg), 2.4);
   };
 });
 
@@ -801,7 +801,7 @@ window.addEventListener("keydown", (e) => {
   const idx = "asdfghjk".indexOf(e.key.toLowerCase());
   if (idx !== -1) {
     if (!harmOn) $("harmBtn").click();
-    playHarmoniumNote(idx, 1.2);
+    playHarmoniumNote(idx, 2.4);
   }
 });
 
