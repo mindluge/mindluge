@@ -109,8 +109,8 @@
     </div>
     <div class="slider-row">
       <span>Draw Speed</span>
-      <input id="drawSpeed" type="range" min="0.2" max="8" step="0.2" value="2">
-      <span id="speedVal" style="text-align:right;color:var(--muted);">2x</span>
+      <input id="drawSpeed" type="range" min="0.25" max="5" step="0.25" value="1">
+      <span id="speedVal" style="text-align:right;color:var(--muted);">1x</span>
     </div>
     <div class="slider-row">
       <span>Line Thickness</span>
@@ -476,8 +476,8 @@ function drawKolam() {
   const cx = canvas.width * 0.5, cy = canvas.height * 0.5;
 
   // Stage 1 (0.0 -> 0.65): Central single-continuous-line Kambi Kolam; Stage 2 (0.65 -> 1.0): Outer lotus, Kaavi border & corner lamps
-  const coreProg = mode === "pure" ? drawProg : Math.min(1.0, drawProg / 0.65);
-  const frameProg = mode === "pure" ? 0.0 : Math.max(0.0, (drawProg - 0.65) / 0.35);
+  const coreProg = mode === "pure" ? drawProg : Math.min(1.0, drawProg / 0.85);
+  const frameProg = mode === "pure" ? 0.0 : Math.max(0.0, (drawProg - 0.85) / 0.15);
 
   if (mode !== "pure") {
     const outerR = canvas.width * 0.385;
@@ -547,21 +547,28 @@ function drawKolam() {
 function animateKolam() {
   if (animId) cancelAnimationFrame(animId);
   if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
-  drawProg = 0.005;
+  drawProg = 0.002;
   let lastTs = performance.now();
   const step = (now) => {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
     const spd = Number($("drawSpeed").value);
-    const rate = autoEnabled ? (0.011 * spd) : (0.036 * spd);
+    // At 1x speed: ~12.5 seconds to draw full artwork (10.6s inner single-line + 1.9s lotus/Kaavi/lamps)
+    const rate = 0.08 * spd;
     drawProg = Math.min(1.0, drawProg + rate * dt);
     drawKolam();
     if (drawProg < 1.0) {
+      $("loopBadge").textContent = `Pattern #${$("seedInput").value} • Drawing ${Math.round(drawProg * 100)}%`;
       animId = requestAnimationFrame(step);
-    } else if (autoEnabled) {
-      autoTimer = setTimeout(() => {
-        if (autoEnabled) nextIteration();
-      }, 3000);
+    } else {
+      $("loopBadge").textContent = autoEnabled
+        ? `Pattern #${$("seedInput").value} • Complete (Next in 3s...)`
+        : `Pattern #${$("seedInput").value} • 1 Continuous Line (${dots.length} dots)`;
+      if (autoEnabled) {
+        autoTimer = setTimeout(() => {
+          if (autoEnabled) nextIteration();
+        }, 3000);
+      }
     }
   };
   animId = requestAnimationFrame(step);
