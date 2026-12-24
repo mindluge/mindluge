@@ -55,6 +55,19 @@
     </div>
   </div>
   <div class="panel controls-panel">
+    <h2>Traditional Kolam Motifs</h2>
+    <div class="row">
+      <label style="font-size:0.84rem;width:100%;">Signature Motif Style
+        <select id="motifPreset" style="width:100%;margin-top:0.25rem;">
+          <option value="custom" selected>Catalog Pattern (#1–#10,000)</option>
+          <option value="brahma">Brahma Mudichu (Eternal Sacred Knot)</option>
+          <option value="idai">Idai Pulli (Staggered Diagonal Sikku)</option>
+          <option value="aishwarya">Aishwarya Kolam (8-Point Lakshmi Star)</option>
+          <option value="gopuram">Kovil Gopuram (Stepped Temple Spire)</option>
+          <option value="margazhi">Margazhi Grand Festival Kolam (11x11)</option>
+        </select>
+      </label>
+    </div>
     <h2>Kolam Catalog (10,000+ Patterns)</h2>
     <div class="row">
       <button id="prevBtn">&larr; Prev</button>
@@ -78,7 +91,8 @@
     <div class="row">
       <label style="font-size:0.84rem;width:100%;">Pulli Dot Lattice (6 Shapes)
         <select id="gridShape" style="width:100%;margin-top:0.25rem;">
-          <option value="diamond" selected>Diamond Lotus (Idai Pulli)</option>
+          <option value="diamond" selected>Diamond Lotus (Nerkodu)</option>
+          <option value="staggered">Staggered Diagonal (Idai Pulli)</option>
           <option value="star">8-Pointed Lakshmi Star (Ashtalakshmi)</option>
           <option value="square">Square Grid (Nerkodu)</option>
           <option value="octagon">Octagonal Mandala Ring</option>
@@ -132,7 +146,10 @@
         <input id="showDots" type="checkbox" checked> Show Pulli Dots
       </label>
       <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;">
-        <input id="showStart" type="checkbox" checked> Show Start/End Marker
+        <input id="showStart" type="checkbox" checked> Start Marker
+      </label>
+      <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;">
+        <input id="doubleLine" type="checkbox" checked> Double-Line Kambi
       </label>
     </div>
     <hr class="sep">
@@ -199,6 +216,7 @@ function buildDotGrid(N, shape) {
     for (let c = -half; c <= half; c++) {
       const ar = Math.abs(r), ac = Math.abs(c);
       if (shape === "diamond" && ar + ac > half) continue;
+      if (shape === "staggered" && ((Math.round(r + half) + Math.round(c + half)) % 2 !== 0 || ar + ac > half + 1)) continue;
       if (shape === "cross" && ar > 1 && ac > 1) continue;
       if (shape === "octagon" && ar + ac > half + Math.floor(half * 0.45)) continue;
       if (shape === "star" && ar + ac > half && Math.max(ar, ac) > Math.ceil(half * 0.65)) continue;
@@ -518,11 +536,23 @@ function drawKolam() {
   ctx.lineJoin = "round";
 
   if (pal === "rice") {
-    ctx.strokeStyle = iterCount === 0 ? "#fdf8f0" : `hsl(${(38 + (iterCount * 47) % 360) % 360}, 88%, 84%)`;
+    const mainCol = iterCount === 0 ? "#fdf8f0" : `hsl(${(38 + (iterCount * 47) % 360) % 360}, 88%, 84%)`;
+    const baseW = ctx.lineWidth;
+    ctx.strokeStyle = mainCol;
     ctx.beginPath();
     ctx.moveTo(smooth[0].x, smooth[0].y);
     for (let i = 1; i < maxIdx; i++) ctx.lineTo(smooth[i].x, smooth[i].y);
     ctx.stroke();
+    if ($("doubleLine").checked && baseW >= 3) {
+      ctx.save();
+      ctx.lineWidth = Math.max(1.2, baseW * 0.36);
+      ctx.strokeStyle = "#1c0f0c";
+      ctx.beginPath();
+      ctx.moveTo(smooth[0].x, smooth[0].y);
+      for (let i = 1; i < maxIdx; i++) ctx.lineTo(smooth[i].x, smooth[i].y);
+      ctx.stroke();
+      ctx.restore();
+    }
   } else {
     for (let i = 1; i < maxIdx; i++) {
       const u = i / smooth.length;
@@ -625,6 +655,22 @@ $("lineWidth").oninput = () => { $("lwVal").textContent = `${$("lineWidth").valu
 $("paletteSel").onchange = () => drawKolam();
 $("showDots").onchange = () => drawKolam();
 $("showStart").onchange = () => drawKolam();
+$("doubleLine").onchange = () => drawKolam();
+$("motifPreset").onchange = () => {
+  const m = $("motifPreset").value;
+  if (m === "brahma") {
+    $("gridShape").value = "diamond"; $("symMode").value = "d8"; $("gridSize").value = 9; $("complexity").value = 0.78; $("seedInput").value = 108;
+  } else if (m === "idai") {
+    $("gridShape").value = "staggered"; $("symMode").value = "d4"; $("gridSize").value = 9; $("complexity").value = 0.62; $("seedInput").value = 324;
+  } else if (m === "aishwarya") {
+    $("gridShape").value = "star"; $("symMode").value = "d8"; $("gridSize").value = 9; $("complexity").value = 0.68; $("seedInput").value = 808;
+  } else if (m === "gopuram") {
+    $("gridShape").value = "damaru"; $("symMode").value = "d4"; $("gridSize").value = 9; $("complexity").value = 0.65; $("seedInput").value = 512;
+  } else if (m === "margazhi") {
+    $("gridShape").value = "octagon"; $("symMode").value = "d8"; $("gridSize").value = 11; $("complexity").value = 0.72; $("seedInput").value = 1008;
+  }
+  rebuild(true);
+};
 
 $("pngBtn").onclick = () => {
   const a = document.createElement("a");
