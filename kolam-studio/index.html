@@ -574,23 +574,25 @@ function drawKolam() {
   }
 }
 
+let completeTs = 0;
 function animateKolam() {
   if (animId) { cancelAnimationFrame(animId); animId = null; }
   if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
   drawProg = 0.002;
+  completeTs = 0;
   let lastTs = performance.now();
   const step = (now) => {
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    const dt = Math.min(0.08, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     const spd = Number($("drawSpeed").value) || 1;
-    const rate = 0.065 * spd;
-    drawProg = Math.min(1.0, drawProg + rate * dt);
+    drawProg = Math.min(1.0, drawProg + 0.065 * spd * dt);
     drawKolam();
     if (drawProg < 1.0) {
       $("loopBadge").textContent = `Pattern #${$("seedInput").value} • Drawing ${Math.round(drawProg * 100)}%`;
       animId = requestAnimationFrame(step);
     } else {
       animId = null;
+      completeTs = performance.now();
       $("loopBadge").textContent = autoEnabled
         ? `Pattern #${$("seedInput").value} • Complete (Next in 3s...)`
         : `Pattern #${$("seedInput").value} • 1 Continuous Line (${dots.length} dots)`;
@@ -604,6 +606,15 @@ function animateKolam() {
   };
   animId = requestAnimationFrame(step);
 }
+
+// Watchdog every 500ms ensures Auto-Cycle always advances 3s after completion even if rAF is throttled
+setInterval(() => {
+  if (!autoEnabled) return;
+  if (drawProg >= 1.0 && completeTs > 0 && (performance.now() - completeTs) >= 3050) {
+    completeTs = 0;
+    nextIteration();
+  }
+}, 500);
 
 function rebuild(animate = true) {
   const N = Number($("gridSize").value) || 7;
@@ -625,6 +636,37 @@ function nextIteration() {
   const shapes = Array.of("diamond", "star", "square", "octagon", "cross", "damaru");
   $("gridShape").value = shapes[Math.floor(iterCount / 2) % shapes.length];
   rebuild(true);
+
+function fitCanvasToWindow() {
+  const wrap = document.getElementById("canvasWrap");
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  const cssSize = Math.max(80, Math.floor(Math.min(rect.width, rect.height) - 4));
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  canvas.style.width = cssSize + "px";
+  canvas.style.height = cssSize + "px";
+  const pxSize = Math.max(120, Math.floor(cssSize * dpr));
+  if (canvas.width !== pxSize || canvas.height !== pxSize) {
+    canvas.width = pxSize;
+    canvas.height = pxSize;
+  }
+  drawKolam();
+}
+
+const zenBtn = document.getElementById("zenBtn");
+if (zenBtn) {
+  zenBtn.onclick = () => {
+    const shell = document.querySelector(".shell");
+    const isZen = shell.classList.toggle("zen");
+    zenBtn.textContent = isZen ? "Show Controls" : "Hide Controls";
+    requestAnimationFrame(fitCanvasToWindow);
+  };
+}
+if (typeof ResizeObserver !== "undefined" && document.getElementById("canvasWrap")) {
+  new ResizeObserver(() => fitCanvasToWindow()).observe(document.getElementById("canvasWrap"));
+}
+window.addEventListener("resize", fitCanvasToWindow);
+fitCanvasToWindow();
 }
 
 $("prevBtn").onclick = () => { $("seedInput").value = Math.max(1, Number($("seedInput").value) - 1); rebuild(true); };
