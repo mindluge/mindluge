@@ -132,8 +132,12 @@
       <span id="lwVal" style="text-align:right;color:var(--muted);">4.5px</span>
     </div>
     <hr class="sep">
-    <h2>Traditional Pigments</h2>
+    <h2>Traditional Pigments &amp; Chalk</h2>
     <div class="row">
+      <select id="strokeStyle" style="width:100%;margin-bottom:0.35rem;">
+        <option value="chalk" selected>Hand-Poured Rice-Flour Chalk (Textured)</option>
+        <option value="smooth">Smooth Vector Line</option>
+      </select>
       <select id="paletteSel" style="width:100%;">
         <option value="rice" selected>Traditional Rice Flour (Chalk White)</option>
         <option value="turmeric">Turmeric &amp; Kumkum (Gold &amp; Vermilion)</option>
@@ -485,6 +489,18 @@ function drawOrnamentalFrame(cx, cy, maxR, pal, prog, includeLamps) {
 function drawKolam() {
   ctx.fillStyle = "#1c0f0c";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const isChalk = $("strokeStyle") && $("strokeStyle").value === "chalk";
+  if (isChalk) {
+    // Subtle porous earth/stone courtyard speckles
+    ctx.fillStyle = "rgba(255, 235, 210, 0.025)";
+    const stepG = Math.max(14, Math.floor(canvas.width / 48));
+    for (let gx = 0; gx < canvas.width; gx += stepG) {
+      for (let gy = 0; gy < canvas.height; gy += stepG) {
+        const h = ((gx * 73856093) ^ (gy * 19349663)) >>> 0;
+        if ((h & 3) === 0) ctx.fillRect(gx + (h % 9), gy + ((h >> 4) % 9), 2, 2);
+      }
+    }
+  }
 
   const N = Number($("gridSize").value);
   const mode = $("artMode").value;
@@ -564,6 +580,37 @@ function drawKolam() {
       ctx.lineTo(smooth[i].x, smooth[i].y);
       ctx.stroke();
     }
+  }
+
+  if (isChalk && maxIdx > 2) {
+    ctx.save();
+    const baseW = ctx.lineWidth;
+    for (let i = 1; i < maxIdx; i++) {
+      const pt = smooth[i];
+      const u = i / smooth.length;
+      const col = pal === "rice"
+        ? (iterCount === 0 ? "rgba(255,252,245,0.55)" : `hsla(${(38 + (iterCount * 47)) % 360}, 88%, 86%, 0.55)`)
+        : pal === "turmeric"
+          ? (u < 0.5 ? "rgba(253,224,71,0.55)" : "rgba(248,113,113,0.55)")
+          : pal === "terracotta"
+            ? `hsla(${18 + u * 26}, 90%, 64%, 0.55)`
+            : `hsla(${(u * 360 + iterCount * 53) % 360}, 88%, 68%, 0.55)`;
+      ctx.fillStyle = col;
+      // Deterministic powder scatter grains around the poured chalk trail
+      const seedG = (i * 2654435761) >>> 0;
+      const r1 = ((seedG & 255) / 255 - 0.5) * baseW * 1.45;
+      const r2 = (((seedG >> 8) & 255) / 255 - 0.5) * baseW * 1.45;
+      const rad = Math.max(0.8, baseW * (0.14 + ((seedG >> 16) & 15) / 60));
+      ctx.beginPath();
+      ctx.arc(pt.x + r1, pt.y + r2, rad, 0, Math.PI * 2);
+      ctx.fill();
+      if ((i & 1) === 0) {
+        ctx.beginPath();
+        ctx.arc(pt.x - r2 * 0.85, pt.y + r1 * 0.85, rad * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   if ($("showStart").checked && smooth.length > 0) {
@@ -694,6 +741,7 @@ $("gridSize").oninput = () => rebuild(false);
 $("complexity").oninput = () => rebuild(false);
 $("drawSpeed").oninput = () => { $("speedVal").textContent = `${$("drawSpeed").value}x`; };
 $("lineWidth").oninput = () => { $("lwVal").textContent = `${$("lineWidth").value}px`; drawKolam(); };
+$("strokeStyle").onchange = () => drawKolam();
 $("paletteSel").onchange = () => drawKolam();
 $("showDots").onchange = () => drawKolam();
 $("showStart").onchange = () => drawKolam();
