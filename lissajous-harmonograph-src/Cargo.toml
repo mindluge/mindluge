@@ -1,0 +1,18 @@
+[package]
+name = "lissajous-harmonograph"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.31"
+hound = "3.5"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal = "0.15"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["AudioContext", "AudioDestinationNode", "AudioNode", "Blob", "BlobPropertyBag", "Document", "Element", "HtmlAnchorElement", "HtmlElement", "ScriptProcessorNode", "AudioProcessingEvent", "AudioBuffer", "Url", "Window"] }
+js-sys = "0.3"

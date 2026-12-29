@@ -1,0 +1,65 @@
+name: Build Lissajous Harmonograph AppImage (Ubuntu 22.04 LTS)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'lissajous-harmonograph-src/**'
+      - '.github/workflows/build-lissajous-appimage.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev file wget
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary on Ubuntu 22.04
+        working-directory: lissajous-harmonograph-src
+        run: cargo build --release
+
+      - name: Package AppImage
+        run: |
+          mkdir -p AppDir/usr/bin
+          cp lissajous-harmonograph-src/target/release/lissajous-harmonograph AppDir/usr/bin/lissajous-harmonograph
+          strip AppDir/usr/bin/lissajous-harmonograph
+
+          cat << 'INNER' > AppDir/AppRun
+          #!/bin/bash
+          HERE="$(dirname "$(readlink -f "${0}")")"
+          exec "$HERE/usr/bin/lissajous-harmonograph" "$@"
+          INNER
+          chmod +x AppDir/AppRun
+
+          cat << 'INNER' > AppDir/lissajous-harmonograph.desktop
+          [Desktop Entry]
+          Type=Application
+          Name=Lissajous Phase Harmonograph
+          Exec=lissajous-harmonograph
+          Icon=lissajous-harmonograph
+          Categories=AudioVideo;
+          INNER
+
+          cp lissajous-harmonograph-src/lissajous-harmonograph.png AppDir/lissajous-harmonograph.png
+          cp lissajous-harmonograph-src/lissajous-harmonograph.png AppDir/.DirIcon
+
+          wget -q https://github.com -O appimagetool
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool AppDir Lissajous-Harmonograph-x86_64.AppImage
+          chmod +x Lissajous-Harmonograph-x86_64.AppImage
+
+      - name: Upload Ubuntu 22.04 AppImage to Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload lissajous-harmonograph Lissajous-Harmonograph-x86_64.AppImage --repo ${{ github.repository }} --clobber
