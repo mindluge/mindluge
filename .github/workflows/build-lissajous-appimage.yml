@@ -28,14 +28,13 @@ jobs:
         working-directory: lissajous-harmonograph-src
         run: cargo build --release
 
-      - name: Package self-contained AppImage
+      - name: Package self-contained AppImage with AppStream and zsync
         run: |
           APP_ID="io.github.mindluge.lissajous_harmonograph"
           mkdir -p AppDir/usr/bin AppDir/usr/lib AppDir/usr/share/metainfo AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/128x128/apps
           cp lissajous-harmonograph-src/target/release/lissajous-harmonograph AppDir/usr/bin/lissajous-harmonograph
           strip AppDir/usr/bin/lissajous-harmonograph
 
-          # Bundle libxkbcommon-x11 and XCB XKB runtime shared libraries for minimal X11 environments
           cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon*.so* AppDir/usr/lib/
           cp -a /usr/lib/x86_64-linux-gnu/libxcb-xkb.so* AppDir/usr/lib/
 
@@ -86,11 +85,11 @@ jobs:
 
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
           chmod +x appimagetool
-          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool AppDir Lissajous-Harmonograph-x86_64.AppImage
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool -u "gh-releases-zsync|mindluge|mindluge|lissajous-harmonograph|Lissajous-Harmonograph-x86_64.AppImage.zsync" AppDir Lissajous-Harmonograph-x86_64.AppImage
           chmod +x Lissajous-Harmonograph-x86_64.AppImage
 
-      - name: Upload Ubuntu 22.04 AppImage to Release
+      - name: Upload Ubuntu 22.04 AppImage and zsync to Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload lissajous-harmonograph Lissajous-Harmonograph-x86_64.AppImage --repo ${{ github.repository }} --clobber
+          gh release upload lissajous-harmonograph Lissajous-Harmonograph-x86_64.AppImage Lissajous-Harmonograph-x86_64.AppImage.zsync --repo ${{ github.repository }} --clobber
