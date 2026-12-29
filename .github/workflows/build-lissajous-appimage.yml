@@ -30,11 +30,12 @@ jobs:
 
       - name: Package self-contained AppImage
         run: |
-          mkdir -p AppDir/usr/bin AppDir/usr/lib AppDir/usr/share/metainfo
+          APP_ID="io.github.mindluge.lissajous_harmonograph"
+          mkdir -p AppDir/usr/bin AppDir/usr/lib AppDir/usr/share/metainfo AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/128x128/apps
           cp lissajous-harmonograph-src/target/release/lissajous-harmonograph AppDir/usr/bin/lissajous-harmonograph
           strip AppDir/usr/bin/lissajous-harmonograph
 
-          # Bundle libxkbcommon-x11 and XCB XKB runtime shared libraries for headless/minimal systems
+          # Bundle libxkbcommon-x11 and XCB XKB runtime shared libraries for minimal X11 environments
           cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon*.so* AppDir/usr/lib/
           cp -a /usr/lib/x86_64-linux-gnu/libxcb-xkb.so* AppDir/usr/lib/
 
@@ -46,19 +47,25 @@ jobs:
           INNER
           chmod +x AppDir/AppRun
 
-          cat << 'INNER' > AppDir/lissajous-harmonograph.desktop
+          cat << INNER > "AppDir/usr/share/applications/${APP_ID}.desktop"
           [Desktop Entry]
           Type=Application
           Name=Lissajous Phase Harmonograph
+          Comment=Coupled-pendulum phosphor harmonograph and microtonal harmonic synthesizer
           Exec=lissajous-harmonograph
-          Icon=lissajous-harmonograph
+          Icon=${APP_ID}
           Categories=AudioVideo;
           INNER
+          cp "AppDir/usr/share/applications/${APP_ID}.desktop" "AppDir/${APP_ID}.desktop"
 
-          cat << 'INNER' > AppDir/usr/share/metainfo/lissajous-harmonograph.appdata.xml
+          cp lissajous-harmonograph-src/lissajous-harmonograph.png "AppDir/usr/share/icons/hicolor/128x128/apps/${APP_ID}.png"
+          cp lissajous-harmonograph-src/lissajous-harmonograph.png "AppDir/${APP_ID}.png"
+          cp lissajous-harmonograph-src/lissajous-harmonograph.png AppDir/.DirIcon
+
+          cat << INNER > "AppDir/usr/share/metainfo/${APP_ID}.appdata.xml"
           <?xml version="1.0" encoding="UTF-8"?>
           <component type="desktop-application">
-            <id>lissajous-harmonograph</id>
+            <id>${APP_ID}</id>
             <metadata_license>CC0-1.0</metadata_license>
             <project_license>CC-BY-NC-4.0</project_license>
             <name>Lissajous Phase Harmonograph</name>
@@ -68,16 +75,14 @@ jobs:
                 Lissajous Phase Harmonograph is a coupled-pendulum phosphor harmonograph visualizer and microtonal harmonic synthesizer featuring Just Intonation presets, fifths drone, and timestamped PNG mandala and stereo WAV audio export.
               </p>
             </description>
-            <launchable type="desktop-id">lissajous-harmonograph.desktop</launchable>
-            <url type="homepage">https://mindluge.github.io</url>
+            <launchable type="desktop-id">${APP_ID}.desktop</launchable>
+            <url type="homepage">https://mindluge.github.io/mindluge/</url>
+            <content_rating type="oars-1.1" />
             <provides>
               <binary>lissajous-harmonograph</binary>
             </provides>
           </component>
           INNER
-
-          cp lissajous-harmonograph-src/lissajous-harmonograph.png AppDir/lissajous-harmonograph.png
-          cp lissajous-harmonograph-src/lissajous-harmonograph.png AppDir/.DirIcon
 
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
           chmod +x appimagetool
