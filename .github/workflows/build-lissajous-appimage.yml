@@ -16,10 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install system build dependencies
+      - name: Install system build and X11 keyboard libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev appstream file wget
+          sudo apt-get install -y libasound2-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev libxkbcommon-x11-0 libssl-dev libgtk-3-dev libegl1 libgl1 appstream file wget
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -28,15 +28,20 @@ jobs:
         working-directory: lissajous-harmonograph-src
         run: cargo build --release
 
-      - name: Package AppImage with AppStream Metadata
+      - name: Package self-contained AppImage
         run: |
-          mkdir -p AppDir/usr/bin AppDir/usr/share/metainfo
+          mkdir -p AppDir/usr/bin AppDir/usr/lib AppDir/usr/share/metainfo
           cp lissajous-harmonograph-src/target/release/lissajous-harmonograph AppDir/usr/bin/lissajous-harmonograph
           strip AppDir/usr/bin/lissajous-harmonograph
+
+          # Bundle libxkbcommon-x11 and XCB XKB runtime shared libraries for headless/minimal systems
+          cp -a /usr/lib/x86_64-linux-gnu/libxkbcommon*.so* AppDir/usr/lib/
+          cp -a /usr/lib/x86_64-linux-gnu/libxcb-xkb.so* AppDir/usr/lib/
 
           cat << 'INNER' > AppDir/AppRun
           #!/bin/bash
           HERE="$(dirname "$(readlink -f "${0}")")"
+          export LD_LIBRARY_PATH="$HERE/usr/lib:${LD_LIBRARY_PATH}"
           exec "$HERE/usr/bin/lissajous-harmonograph" "$@"
           INNER
           chmod +x AppDir/AppRun
@@ -64,7 +69,7 @@ jobs:
               </p>
             </description>
             <launchable type="desktop-id">lissajous-harmonograph.desktop</launchable>
-            <url type="homepage">https://github.io</url>
+            <url type="homepage">https://mindluge.github.io</url>
             <provides>
               <binary>lissajous-harmonograph</binary>
             </provides>
@@ -74,7 +79,7 @@ jobs:
           cp lissajous-harmonograph-src/lissajous-harmonograph.png AppDir/lissajous-harmonograph.png
           cp lissajous-harmonograph-src/lissajous-harmonograph.png AppDir/.DirIcon
 
-          wget -q https://github.com -O appimagetool
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
           chmod +x appimagetool
           ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool AppDir Lissajous-Harmonograph-x86_64.AppImage
           chmod +x Lissajous-Harmonograph-x86_64.AppImage
