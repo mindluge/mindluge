@@ -1,0 +1,11 @@
+[package]
+name = "ytdlp-studio"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.31"
+rfd = "0.15"
+arboard = "3.4"
+ureq = "2.12"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
