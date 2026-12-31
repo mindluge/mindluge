@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import importlib, os, shutil, subprocess, sys, tempfile, threading, tkinter as tk, urllib.request, zipfile
+import importlib, os, shutil, subprocess, sys, tempfile, threading, time, tkinter as tk, urllib.request, zipfile
 from tkinter import filedialog, messagebox, ttk
 
 _app_dir = os.path.dirname(os.path.abspath(__file__))
@@ -8,7 +8,28 @@ for _cand in ("/home/deck/Applications/yt-dlp-master", os.path.join(_app_dir, "y
         sys.path.insert(0, _cand)
 import yt_dlp
 
+DAILY_CHECK_SECS = 86400
+CFG_DIR = os.path.expanduser("~/.config/ytdlp-studio")
+LAST_UPD_FILE = os.path.join(CFG_DIR, "last_update_check.txt")
+
+def should_auto_update():
+    try:
+        with open(LAST_UPD_FILE, "r") as f:
+            last_ts = float(f.read().strip())
+        return (time.time() - last_ts) >= DAILY_CHECK_SECS
+    except Exception:
+        return True
+
+def record_update_timestamp():
+    try:
+        os.makedirs(CFG_DIR, exist_ok=True)
+        with open(LAST_UPD_FILE, "w") as f:
+            f.write(str(int(time.time())))
+    except Exception:
+        pass
+
 PRESETS = {
+    "Micro 2D — 240p AV1 + Opus (Tiny Files)": ("240p", "AV1 + Opus (Smallest Size)", "mkv", "None (2D)"),
     "Ultra-Light 2D — 360p AV1 + Opus (Default)": ("360p", "AV1 + Opus (Smallest Size)", "mkv", "None (2D)"),
     "Compact 2D — 480p AV1 + Opus": ("480p", "AV1 + Opus (Smallest Size)", "mkv", "None (2D)"),
     "Audio Only — MP3 (.mp3)": ("Audio Only", "Audio Only (MP3)", "mp3", "None (2D)"),
@@ -18,7 +39,7 @@ PRESETS = {
     "Oculus Go / Quest — 360° 3D Top-Bottom (_360_TB.mp4)": ("2160p (VR / 4K)", "H.264 + AAC (Oculus Go / Quest)", "mp4", "_360_TB"),
 }
 
-RES_CHOICES = ["360p", "480p", "720p", "1080p", "2160p (VR / 4K)", "Best Available", "Audio Only"]
+RES_CHOICES = ["240p", "360p", "480p", "720p", "1080p", "2160p (VR / 4K)", "Best Available", "Audio Only"]
 CODEC_CHOICES = ["AV1 + Opus (Smallest Size)", "VP9 + Opus", "H.264 + AAC (Oculus Go / Quest)", "HEVC + AAC (Quest 2 / 3)", "Audio Only (MP3)", "Audio Only (Opus)"]
 CONTAINER_CHOICES = ["mkv", "mp4", "webm", "mp3", "opus"]
 VR_TAG_CHOICES = ["None (2D)", "_3D_SBS", "_3D_TB", "_180_SBS", "_360_TB"]
@@ -39,6 +60,7 @@ def resolve_firefox_profile():
 
 def build_ytdlp_opts(out_dir, res_choice, codec_choice, container, vr_tag, browser_choice, eng_subs, sb_enabled, sb_mode, pl_mode, pl_items, progress_cb):
     res_map = {
+        "240p": ("bv*[height<=240]+ba/b[height<=240] / wv*+ba/w", "res:240"),
         "360p": ("bv*[height<=360]+ba/b[height<=360] / wv*+ba/w", "res:360"),
         "480p": ("bv*[height<=480]+ba/b[height<=480] / wv*+ba/w", "res:480"),
         "720p": ("bv*[height<=720]+ba/b[height<=720] / wv*+ba/w", "res:720"),
@@ -68,8 +90,7 @@ def build_ytdlp_opts(out_dir, res_choice, codec_choice, container, vr_tag, brows
         outtmpl = os.path.join(out_dir, f"%(title)s{suffix}.%(ext)s")
 
     deno_path = shutil.which("deno") or "/home/linuxbrew/.linuxbrew/bin/deno"
-    archive_dir = os.path.expanduser("~/.config/ytdlp-studio")
-    os.makedirs(archive_dir, exist_ok=True)
+    os.makedirs(CFG_DIR, exist_ok=True)
 
     postprocessors = []
     opts = {
@@ -87,7 +108,7 @@ def build_ytdlp_opts(out_dir, res_choice, codec_choice, container, vr_tag, brows
     }
 
     if is_playlist:
-        opts["download_archive"] = os.path.join(archive_dir, "archive.txt")
+        opts["download_archive"] = os.path.join(CFG_DIR, "archive.txt")
         if pl_mode == "Playlist Range" and pl_items.strip():
             opts["playlist_items"] = pl_items.strip()
 
@@ -146,7 +167,7 @@ THEMES = {
     "12. Ubuntu 8.04 Human":         {"bg": "#ede9e3", "card": "#ffffff", "fg": "#2c231e", "muted": "#5c4d44", "accent": "#dd4814", "btn": "#dd4814", "btn_fg": "#ffffff", "upd": "#772953", "mp3": "#b33a10", "field_fg": "#2c231e", "relief": "groove"},
 }
 
-THEME_CFG = os.path.expanduser("~/.config/ytdlp-studio/theme.json")
+THEME_CFG = os.path.join(CFG_DIR, "theme.json")
 
 def load_saved_theme():
     try:
@@ -160,7 +181,7 @@ def load_saved_theme():
 
 def apply_theme(name):
     t = THEMES.get(name, THEMES["01. Windows 95 / 98 Classic"])
-    os.makedirs(os.path.dirname(THEME_CFG), exist_ok=True)
+    os.makedirs(CFG_DIR, exist_ok=True)
     with open(THEME_CFG, "w") as f:
         _json.dump({"theme": name}, f)
 
@@ -214,7 +235,7 @@ def apply_theme(name):
     walk(root)
 
 root = tk.Tk()
-root.title("yt-dlp Studio — 360p Video, MP3 Audio, Playlists & Oculus 3D")
+root.title("yt-dlp Studio — 240p/360p Video, MP3 Audio, Playlists & Oculus 3D")
 root.geometry("630x695")
 root.configure(bg="#0b1120")
 root.resizable(True, True)
@@ -227,7 +248,7 @@ hdr.pack(fill="x", padx=22, pady=(12, 4))
 hdr_left = tk.Frame(hdr, bg="#0b1120")
 hdr_left.pack(side="left")
 tk.Label(hdr_left, text="yt-dlp Studio", font=("sans-serif", 15, "bold"), fg="#38bdf8", bg="#0b1120").pack(anchor="w")
-sub_var = tk.StringVar(value=f"yt-dlp {yt_dlp.version.__version__} • 360p AV1+Opus / MP3 Audio • Playlists • SponsorBlock")
+sub_var = tk.StringVar(value=f"yt-dlp {yt_dlp.version.__version__} • 240p/360p AV1+Opus / MP3 Audio • Playlists • SponsorBlock")
 tk.Label(hdr_left, textvariable=sub_var, font=("sans-serif", 8), fg="#94a3b8", bg="#0b1120").pack(anchor="w")
 
 audio_mode_active = tk.BooleanVar(value=False)
@@ -275,14 +296,55 @@ def paste_url():
     count = len([u for u in url_text.get("1.0", "end").splitlines() if u.strip()])
     status_var.set(f"Pasted! {count} URL(s) in queue.")
 
+def copy_urls():
+    try:
+        if url_text.tag_ranges("sel"):
+            txt = url_text.get("sel.first", "sel.last")
+        else:
+            txt = url_text.get("1.0", "end").strip()
+        if txt:
+            root.clipboard_clear()
+            root.clipboard_append(txt)
+            status_var.set("Copied URL(s) to clipboard.")
+    except Exception:
+        pass
+
+def cut_urls():
+    try:
+        if url_text.tag_ranges("sel"):
+            txt = url_text.get("sel.first", "sel.last")
+            root.clipboard_clear()
+            root.clipboard_append(txt)
+            url_text.delete("sel.first", "sel.last")
+            status_var.set("Cut selection to clipboard.")
+    except Exception:
+        pass
+
 top_enter_btn = tk.Button(top_bar, text="Enter / Download", command=lambda: start_download(), bg="#0284c7", fg="#ffffff", font=("sans-serif", 9, "bold"), relief="flat", padx=12, pady=2)
 top_enter_btn.pack(side="right", padx=(6, 0))
 tk.Button(top_bar, text="Clear", command=lambda: (url_text.delete("1.0", "end"), status_var.set("Queue cleared.")), bg="#1e293b", fg="#94a3b8", font=("sans-serif", 9), relief="flat", padx=8, pady=2).pack(side="right", padx=(6, 0))
+tk.Button(top_bar, text="Copy", command=copy_urls, bg="#1e293b", fg="#38bdf8", font=("sans-serif", 9, "bold"), relief="flat", padx=10, pady=2).pack(side="right", padx=(6, 0))
 tk.Button(top_bar, text="Paste", command=paste_url, bg="#1e293b", fg="#38bdf8", font=("sans-serif", 9, "bold"), relief="flat", padx=12, pady=2).pack(side="right")
 
 url_text = tk.Text(f_url, height=3, bg="#1e293b", fg="#ffffff", insertbackground="#ffffff", relief="flat", font=("sans-serif", 10), wrap="none")
 url_text.pack(fill="x", pady=(4, 0))
 url_text.bind("<Control-Return>", lambda _e: (start_download(), "break")[1])
+
+url_ctx_menu = tk.Menu(url_text, tearoff=0)
+url_ctx_menu.add_command(label="Cut", command=cut_urls)
+url_ctx_menu.add_command(label="Copy", command=copy_urls)
+url_ctx_menu.add_command(label="Paste (New Line)", command=paste_url)
+url_ctx_menu.add_separator()
+url_ctx_menu.add_command(label="Select All", command=lambda: url_text.tag_add("sel", "1.0", "end"))
+url_ctx_menu.add_command(label="Clear Box", command=lambda: (url_text.delete("1.0", "end"), status_var.set("Queue cleared.")))
+
+def show_url_ctx_menu(event):
+    try:
+        url_ctx_menu.tk_popup(event.x_root, event.y_root)
+    finally:
+        url_ctx_menu.grab_release()
+
+url_text.bind("<Button-3>", show_url_ctx_menu)
 
 f_pl = tk.Frame(root, bg="#0b1120")
 f_pl.pack(fill="x", padx=22, pady=5)
@@ -327,7 +389,7 @@ def on_preset_change(_evt=None):
         res_var.set(vals[0]); codec_var.set(vals[1]); cont_var.set(vals[2]); vr_var.set(vals[3])
         is_mp3 = vals[2] == "mp3"
         audio_mode_active.set(is_mp3)
-        mode_btn.config(text="Mode: MP3 Audio Only" if is_mp3 else "Mode: Video (360p)")
+        mode_btn.config(text="Mode: MP3 Audio Only" if is_mp3 else f"Mode: Video ({vals[0]})")
         apply_theme(theme_var.get())
 
 preset_cb.bind("<<ComboboxSelected>>", on_preset_change)
@@ -362,7 +424,7 @@ tk.Button(r_dir, text="Browse", command=lambda: dir_var.set(filedialog.askdirect
 
 prog_var = tk.DoubleVar(value=0.0)
 ttk.Progressbar(root, variable=prog_var, maximum=100.0).pack(fill="x", padx=22, pady=(8, 4))
-status_var = tk.StringVar(value="Ready — Video Mode (360p AV1+Opus) • Switch to MP3 at top right")
+status_var = tk.StringVar(value="Ready — Video Mode (360p AV1+Opus) • Auto-checks component updates daily")
 tk.Label(root, textvariable=status_var, fg="#94a3b8", bg="#0b1120", font=("sans-serif", 9)).pack(padx=22, anchor="w")
 
 def start_download():
@@ -407,10 +469,11 @@ def start_download():
 
     threading.Thread(target=worker, daemon=True).start()
 
-def run_self_update():
+def run_self_update(is_auto=False):
     for b in (upd_btn, dl_btn, top_enter_btn): b.config(state="disabled")
     prog_var.set(10.0)
-    status_var.set("Updating yt-dlp core from GitHub...")
+    tag = "Daily auto-check: " if is_auto else ""
+    status_var.set(f"{tag}Updating yt-dlp core from GitHub...")
 
     def worker():
         global yt_dlp
@@ -434,10 +497,10 @@ def run_self_update():
             yt_dlp = importlib.import_module("yt_dlp")
             new_ver = yt_dlp.version.__version__
             log_lines.append(f"yt-dlp updated to {new_ver}")
-            root.after(0, lambda: (prog_var.set(45.0), sub_var.set(f"yt-dlp {new_ver} • 360p AV1+Opus / MP3 Audio • Playlists • SponsorBlock"), status_var.set(f"Updated yt-dlp to {new_ver} — updating yt-dlp-ejs...")))
+            root.after(0, lambda: (prog_var.set(45.0), sub_var.set(f"yt-dlp {new_ver} • 240p/360p AV1+Opus / MP3 Audio • Playlists • SponsorBlock"), status_var.set(f"{tag}Updated yt-dlp to {new_ver} — updating yt-dlp-ejs...")))
             subprocess.run([sys.executable, "-m", "pip", "install", "--user", "--break-system-packages", "-U", "yt-dlp-ejs"], capture_output=True, text=True)
             log_lines.append("yt-dlp-ejs updated")
-            root.after(0, lambda: (prog_var.set(70.0), status_var.set("Updating deno & ffmpeg via Homebrew...")))
+            root.after(0, lambda: (prog_var.set(70.0), status_var.set(f"{tag}Updating deno & ffmpeg via Homebrew...")))
             brew = shutil.which("brew") or "/home/linuxbrew/.linuxbrew/bin/brew"
             if os.path.exists(brew):
                 subprocess.run([brew, "update"], capture_output=True, text=True)
@@ -446,10 +509,11 @@ def run_self_update():
                     cmd = "upgrade" if res.returncode == 0 else "install"
                     subprocess.run([brew, cmd, pkg], capture_output=True, text=True)
                     log_lines.append(f"{pkg} ({cmd}) complete")
-            root.after(0, lambda: (prog_var.set(100.0), status_var.set("All components up to date!"), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)], status_var.set("Updated: " + " • ".join(log_lines))))
+            record_update_timestamp()
+            root.after(0, lambda: (prog_var.set(100.0), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)], status_var.set("Updated: " + " • ".join(log_lines))))
         except Exception as exc:
             msg = str(exc)
-            root.after(0, lambda: (status_var.set("Update failed"), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)], status_var.set("Update Error: " + msg[:90])))
+            root.after(0, lambda: ([b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)], status_var.set("Update Error: " + msg[:90])))
 
     threading.Thread(target=worker, daemon=True).start()
 
@@ -457,8 +521,11 @@ btns = tk.Frame(root, bg="#0b1120")
 btns.pack(pady=10)
 dl_btn = tk.Button(btns, text="Download", command=start_download, bg="#0284c7", fg="#ffffff", font=("sans-serif", 10, "bold"), relief="flat", padx=18, pady=6)
 dl_btn.pack(side="left", padx=6)
-upd_btn = tk.Button(btns, text="Update Components", command=run_self_update, bg="#0f766e", fg="#ffffff", font=("sans-serif", 10, "bold"), relief="flat", padx=14, pady=6)
+upd_btn = tk.Button(btns, text="Update Components", command=lambda: run_self_update(False), bg="#0f766e", fg="#ffffff", font=("sans-serif", 10, "bold"), relief="flat", padx=14, pady=6)
 upd_btn.pack(side="left", padx=6)
 tk.Button(btns, text="Open Save Folder", command=lambda: subprocess.Popen(["xdg-open", dir_var.get()]), bg="#1e293b", fg="#7dd3fc", relief="flat", padx=12, pady=6).pack(side="left", padx=6)
+
 apply_theme(theme_var.get())
+if should_auto_update():
+    root.after(2000, lambda: run_self_update(True) if str(upd_btn.cget("state")) == "normal" else None)
 root.mainloop()
