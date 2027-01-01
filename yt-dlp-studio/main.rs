@@ -1598,6 +1598,7 @@ impl eframe::App for StudioApp {
                     "Micro 2D — 240p AV1 + Opus (Tiny Files)",
                     "Ultra-Light 2D — 360p AV1 + Opus (Default)",
                     "Compact 2D — 480p AV1 + Opus",
+                    "Native 2D — Native Resolution AV1 + Opus",
                     "Audio Only — MP3 (.mp3)",
                     "Audio Only — Opus (.opus)",
                     "Oculus Go / Quest — 3D Side-by-Side (_3D_SBS.mp4)",

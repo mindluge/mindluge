@@ -33,6 +33,7 @@ PRESETS = {
     "Micro 2D — 240p AV1 + Opus (Tiny Files)": ("240p", "AV1 + Opus (Smallest Size)", "mkv", "None (2D)"),
     "Ultra-Light 2D — 360p AV1 + Opus (Default)": ("360p", "AV1 + Opus (Smallest Size)", "mkv", "None (2D)"),
     "Compact 2D — 480p AV1 + Opus": ("480p", "AV1 + Opus (Smallest Size)", "mkv", "None (2D)"),
+    "Native 2D — Native Resolution AV1 + Opus": ("Native (Best)", "AV1 + Opus (Smallest Size)", "mkv", "None (2D)"),
     "Audio Only — MP3 (.mp3)": ("Audio Only", "Audio Only (MP3)", "mp3", "None (2D)"),
     "Audio Only — Opus (.opus)": ("Audio Only", "Audio Only (Opus)", "opus", "None (2D)"),
     "Oculus Go / Quest — 3D Side-by-Side (_3D_SBS.mp4)": ("2160p (VR / 4K)", "H.264 + AAC (Oculus Go / Quest)", "mp4", "_3D_SBS"),
