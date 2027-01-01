@@ -1048,11 +1048,12 @@ impl StudioApp {
             0 => { self.res_idx = 0; self.codec_idx = 0; self.cont_idx = 0; self.vr_idx = 0; self.mp3_mode = false; }
             1 => { self.res_idx = 1; self.codec_idx = 0; self.cont_idx = 0; self.vr_idx = 0; self.mp3_mode = false; }
             2 => { self.res_idx = 2; self.codec_idx = 0; self.cont_idx = 0; self.vr_idx = 0; self.mp3_mode = false; }
-            3 => { self.res_idx = 7; self.codec_idx = 4; self.cont_idx = 3; self.vr_idx = 0; self.mp3_mode = true; }
-            4 => { self.res_idx = 7; self.codec_idx = 5; self.cont_idx = 4; self.vr_idx = 0; self.mp3_mode = false; }
-            5 => { self.res_idx = 5; self.codec_idx = 2; self.cont_idx = 1; self.vr_idx = 1; self.mp3_mode = false; }
-            6 => { self.res_idx = 5; self.codec_idx = 2; self.cont_idx = 1; self.vr_idx = 3; self.mp3_mode = false; }
-            7 => { self.res_idx = 5; self.codec_idx = 2; self.cont_idx = 1; self.vr_idx = 4; self.mp3_mode = false; }
+            3 => { self.res_idx = 6; self.codec_idx = 0; self.cont_idx = 0; self.vr_idx = 0; self.mp3_mode = false; }
+            4 => { self.res_idx = 7; self.codec_idx = 4; self.cont_idx = 3; self.vr_idx = 0; self.mp3_mode = true; }
+            5 => { self.res_idx = 7; self.codec_idx = 5; self.cont_idx = 4; self.vr_idx = 0; self.mp3_mode = false; }
+            6 => { self.res_idx = 5; self.codec_idx = 2; self.cont_idx = 1; self.vr_idx = 1; self.mp3_mode = false; }
+            7 => { self.res_idx = 5; self.codec_idx = 2; self.cont_idx = 1; self.vr_idx = 3; self.mp3_mode = false; }
+            8 => { self.res_idx = 5; self.codec_idx = 2; self.cont_idx = 1; self.vr_idx = 4; self.mp3_mode = false; }
             _ => {}
         }
     }
