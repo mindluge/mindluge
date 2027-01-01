@@ -9,3 +9,7 @@ rfd = "0.15"
 arboard = "3.4"
 ureq = "2.12"
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
+
+[[bin]]
+name = "ytdlp-studio"
+path = "main.rs"

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-import importlib, os, shutil, subprocess, sys, tempfile, threading, time, tkinter as tk, urllib.request, zipfile
+import importlib, json as _json, os, re, shutil, subprocess, sys, tempfile, threading, time, tkinter as tk, urllib.parse, urllib.request, zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tkinter import filedialog, messagebox, ttk
 
 _app_dir = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +40,7 @@ PRESETS = {
     "Oculus Go / Quest — 360° 3D Top-Bottom (_360_TB.mp4)": ("2160p (VR / 4K)", "H.264 + AAC (Oculus Go / Quest)", "mp4", "_360_TB"),
 }
 
-RES_CHOICES = ["240p", "360p", "480p", "720p", "1080p", "2160p (VR / 4K)", "Best Available", "Audio Only"]
+RES_CHOICES = ["240p", "360p", "480p", "720p", "1080p", "2160p (VR / 4K)", "Native (Best)", "Audio Only"]
 CODEC_CHOICES = ["AV1 + Opus (Smallest Size)", "VP9 + Opus", "H.264 + AAC (Oculus Go / Quest)", "HEVC + AAC (Quest 2 / 3)", "Audio Only (MP3)", "Audio Only (Opus)"]
 CONTAINER_CHOICES = ["mkv", "mp4", "webm", "mp3", "opus"]
 VR_TAG_CHOICES = ["None (2D)", "_3D_SBS", "_3D_TB", "_180_SBS", "_360_TB"]
@@ -58,7 +59,7 @@ def resolve_firefox_profile():
             return base
     return None
 
-def build_ytdlp_opts(out_dir, res_choice, codec_choice, container, vr_tag, browser_choice, eng_subs, sb_enabled, sb_mode, pl_mode, pl_items, progress_cb):
+def build_ytdlp_opts(out_dir, res_choice, codec_choice, container, vr_tag, browser_choice, eng_subs, sb_enabled, sb_mode, pl_mode, pl_items, progress_cb, referer=None):
     res_map = {
         "240p": ("bv*[height<=240]+ba/b[height<=240] / wv*+ba/w", "res:240"),
         "360p": ("bv*[height<=360]+ba/b[height<=360] / wv*+ba/w", "res:360"),
@@ -66,7 +67,7 @@ def build_ytdlp_opts(out_dir, res_choice, codec_choice, container, vr_tag, brows
         "720p": ("bv*[height<=720]+ba/b[height<=720] / wv*+ba/w", "res:720"),
         "1080p": ("bv*[height<=1080]+ba/b[height<=1080] / b", "res:1080"),
         "2160p (VR / 4K)": ("bv*[height<=2160]+ba/b[height<=2160] / bv*+ba/b", "res:2160"),
-        "Best Available": ("bv*+ba/b", ""),
+        "Native (Best)": ("bv*+ba/b", ""),
         "Audio Only": ("ba/b", ""),
     }
     fmt_str, res_sort = res_map.get(res_choice, res_map["360p"])
@@ -148,9 +149,245 @@ def build_ytdlp_opts(out_dir, res_choice, codec_choice, container, vr_tag, brows
         opts["cookiesfrombrowser"] = ("chromium",)
     elif browser_choice == "Brave":
         opts["cookiesfrombrowser"] = ("brave",)
+    if referer:
+        clean_ref = sanitize_http_url(referer)
+        if clean_ref:
+            opts["http_headers"] = {"Referer": clean_ref}
     return opts
 
-import json as _json
+STREAM_RECEIVER_HOST = "127.0.0.1"
+STREAM_RECEIVER_PORT = 17420
+FIREFOX_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"
+STREAM_REFERERS = {}
+REFERERS_LOCK = threading.Lock()
+MANIFEST_URL_RE = re.compile(r'https?://[^\s"\'<>\\)\]},]+', re.IGNORECASE)
+
+def sanitize_http_url(raw):
+    if not isinstance(raw, str):
+        return None
+    t = raw.strip()
+    if not t or any(c in t for c in ("\r", "\n", "\x00")):
+        return None
+    low = t.lower()
+    if low.startswith("http://") or low.startswith("https://"):
+        return t
+    return None
+
+def is_manifest_url(url):
+    path_part = url.split("#", 1)[0].split("?", 1)[0].lower()
+    return path_part.endswith(".m3u8") or path_part.endswith(".mpd")
+
+def url_origin(url):
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}/"
+    return None
+
+def short_display_url(url):
+    return (url[:61] + "...") if len(url) > 64 else url
+
+def extract_manifest_urls(text):
+    if not text:
+        return []
+    normalized = (
+        text.replace("\\/", "/")
+        .replace("\\u002F", "/")
+        .replace("\\u002f", "/")
+        .replace("\\u003A", ":")
+        .replace("\\u003a", ":")
+        .replace("\\u0026", "&")
+        .replace("&amp;", "&")
+    )
+    found = []
+    seen = set()
+    for match in MANIFEST_URL_RE.findall(normalized):
+        cand = match.rstrip(".;,")
+        if "`" in cand:
+            cand = cand.split("`", 1)[0]
+        clean = sanitize_http_url(cand)
+        if clean and is_manifest_url(clean) and clean not in seen:
+            seen.add(clean)
+            found.append(clean)
+    return found
+
+def _collect_json_manifests(obj, out, seen):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in ("manifest_url", "url") and isinstance(v, str):
+                clean = sanitize_http_url(v)
+                if clean and is_manifest_url(clean) and clean not in seen:
+                    seen.add(clean)
+                    out.append(clean)
+            elif k in ("formats", "entries", "requested_formats"):
+                _collect_json_manifests(v, out, seen)
+    elif isinstance(obj, list):
+        for item in obj:
+            _collect_json_manifests(item, out, seen)
+
+def sniff_with_ytdlp(page_url):
+    ytdlp_bin = shutil.which("yt-dlp")
+    ff_dir = resolve_firefox_profile()
+    ff_arg = f"firefox:{ff_dir}" if ff_dir else "firefox"
+    env = os.environ.copy()
+    if ytdlp_bin:
+        cmd = [ytdlp_bin]
+    else:
+        cmd = [sys.executable, "-m", "yt_dlp"]
+        for cand in ("/home/deck/Applications/yt-dlp-master", os.path.join(_app_dir, "yt-dlp-master")):
+            if os.path.isdir(cand):
+                env["PYTHONPATH"] = cand + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+                break
+    cmd.extend(["--dump-single-json", "--no-playlist", "--cookies-from-browser", ff_arg, "--", page_url])
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=25, env=env)
+        if res.returncode == 0 and res.stdout.strip():
+            found, seen = [], set()
+            try:
+                data = _json.loads(res.stdout)
+                _collect_json_manifests(data, found, seen)
+            except Exception:
+                pass
+            for u in extract_manifest_urls(res.stdout):
+                if u not in seen:
+                    seen.add(u)
+                    found.append(u)
+            return found
+    except Exception:
+        pass
+    return []
+
+def sniff_with_playwright(page_url):
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception:
+        return []
+    found, seen = [], set()
+    def add_url(u):
+        clean = sanitize_http_url(u)
+        if clean and is_manifest_url(clean) and clean not in seen:
+            seen.add(clean)
+            found.append(clean)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            ctx = browser.new_context(user_agent=FIREFOX_UA)
+            page = ctx.new_page()
+            page.on("request", lambda req: add_url(req.url))
+            page.on("response", lambda res: add_url(res.url))
+            try:
+                page.goto(page_url, wait_until="networkidle", timeout=15000)
+            except Exception:
+                pass
+            try:
+                for u in extract_manifest_urls(page.content()):
+                    add_url(u)
+            except Exception:
+                pass
+            browser.close()
+    except Exception:
+        pass
+    return found
+
+def sniff_with_headless_browser(page_url):
+    tmp_dir = tempfile.mkdtemp(prefix="ytdlp_sniff_")
+    try:
+        netlog_path = os.path.join(tmp_dir, "netlog.json")
+        cmd_prefix = None
+        for bin_name in ("chromium", "google-chrome", "chromium-browser"):
+            path = shutil.which(bin_name)
+            if path:
+                cmd_prefix = [path]
+                break
+        if cmd_prefix is None and shutil.which("flatpak"):
+            try:
+                chk = subprocess.run(["flatpak", "info", "org.chromium.Chromium"], capture_output=True, timeout=5)
+                if chk.returncode == 0:
+                    cmd_prefix = ["flatpak", "run", "org.chromium.Chromium"]
+            except Exception:
+                pass
+        if cmd_prefix is not None:
+            cmd = cmd_prefix + [
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--dump-dom",
+                "--virtual-time-budget=8000",
+                f"--log-net-log={netlog_path}",
+                f"--user-agent={FIREFOX_UA}",
+                page_url,
+            ]
+            combined = ""
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+                combined += res.stdout or ""
+            except subprocess.TimeoutExpired as exc:
+                if exc.stdout:
+                    combined += exc.stdout.decode("utf-8", errors="ignore") if isinstance(exc.stdout, bytes) else exc.stdout
+            except Exception:
+                pass
+            if os.path.exists(netlog_path):
+                try:
+                    with open(netlog_path, "r", encoding="utf-8", errors="ignore") as f:
+                        combined += "\n" + f.read()
+                except Exception:
+                    pass
+            urls = extract_manifest_urls(combined)
+            if urls:
+                return urls
+
+        ff_bin = shutil.which("firefox")
+        if ff_bin:
+            moz_log_base = os.path.join(tmp_dir, "ff.log")
+            shot_path = os.path.join(tmp_dir, "ff.png")
+            env = os.environ.copy()
+            env["MOZ_LOG"] = "nsHttp:3"
+            env["MOZ_LOG_FILE"] = moz_log_base
+            try:
+                subprocess.run([ff_bin, "--headless", "--screenshot", shot_path, page_url], capture_output=True, timeout=18, env=env)
+            except Exception:
+                pass
+            combined = ""
+            for name in os.listdir(tmp_dir):
+                if name.startswith("ff.log"):
+                    try:
+                        with open(os.path.join(tmp_dir, name), "r", encoding="utf-8", errors="ignore") as f:
+                            combined += "\n" + f.read()
+                    except Exception:
+                        pass
+            urls = extract_manifest_urls(combined)
+            if urls:
+                return urls
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return []
+
+def sniff_with_html_fetch(page_url):
+    try:
+        req = urllib.request.Request(
+            page_url,
+            headers={
+                "User-Agent": FIREFOX_UA,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            raw = resp.read(4 * 1024 * 1024)
+            text = raw.decode("utf-8", errors="ignore")
+            return extract_manifest_urls(text)
+    except Exception:
+        return []
+
+def sniff_single_page(page_url):
+    urls = sniff_with_ytdlp(page_url)
+    if urls:
+        return urls
+    urls = sniff_with_playwright(page_url)
+    if urls:
+        return urls
+    urls = sniff_with_headless_browser(page_url)
+    if urls:
+        return urls
+    return sniff_with_html_fetch(page_url)
 
 THEMES = {
     "01. Windows 95 / 98 Classic":   {"bg": "#c0c0c0", "card": "#ffffff", "fg": "#000000", "muted": "#404040", "accent": "#000080", "btn": "#000080", "btn_fg": "#ffffff", "upd": "#008080", "mp3": "#800080", "field_fg": "#000000", "relief": "raised"},
@@ -324,7 +561,9 @@ top_enter_btn = tk.Button(top_bar, text="Enter / Download", command=lambda: star
 top_enter_btn.pack(side="right", padx=(6, 0))
 tk.Button(top_bar, text="Clear", command=lambda: (url_text.delete("1.0", "end"), status_var.set("Queue cleared.")), bg="#1e293b", fg="#94a3b8", font=("sans-serif", 9), relief="flat", padx=8, pady=2).pack(side="right", padx=(6, 0))
 tk.Button(top_bar, text="Copy", command=copy_urls, bg="#1e293b", fg="#38bdf8", font=("sans-serif", 9, "bold"), relief="flat", padx=10, pady=2).pack(side="right", padx=(6, 0))
-tk.Button(top_bar, text="Paste", command=paste_url, bg="#1e293b", fg="#38bdf8", font=("sans-serif", 9, "bold"), relief="flat", padx=12, pady=2).pack(side="right")
+tk.Button(top_bar, text="Paste", command=paste_url, bg="#1e293b", fg="#38bdf8", font=("sans-serif", 9, "bold"), relief="flat", padx=12, pady=2).pack(side="right", padx=(6, 0))
+sniff_btn = tk.Button(top_bar, text="Sniff Page", command=lambda: start_sniff(), bg="#1e293b", fg="#38bdf8", font=("sans-serif", 9, "bold"), relief="flat", padx=10, pady=2)
+sniff_btn.pack(side="right")
 
 url_text = tk.Text(f_url, height=3, bg="#1e293b", fg="#ffffff", insertbackground="#ffffff", relief="flat", font=("sans-serif", 10), wrap="none")
 url_text.pack(fill="x", pady=(4, 0))
@@ -424,8 +663,154 @@ tk.Button(r_dir, text="Browse", command=lambda: dir_var.set(filedialog.askdirect
 
 prog_var = tk.DoubleVar(value=0.0)
 ttk.Progressbar(root, variable=prog_var, maximum=100.0).pack(fill="x", padx=22, pady=(8, 4))
-status_var = tk.StringVar(value="Ready — Video Mode (360p AV1+Opus) • Auto-checks component updates daily")
+status_var = tk.StringVar(value=f"Ready — Video Mode (360p AV1+Opus) • Listening on {STREAM_RECEIVER_HOST}:{STREAM_RECEIVER_PORT}")
 tk.Label(root, textvariable=status_var, fg="#94a3b8", bg="#0b1120", font=("sans-serif", 9)).pack(padx=22, anchor="w")
+
+def add_received_stream(url, referer=None):
+    if referer:
+        with REFERERS_LOCK:
+            STREAM_REFERERS[url] = referer
+    lines = [line.strip() for line in url_text.get("1.0", "end").splitlines() if line.strip()]
+    if url not in lines:
+        lines.append(url)
+        url_text.delete("1.0", "end")
+        url_text.insert("1.0", "\n".join(lines))
+        status_var.set(f"Received stream from browser: {short_display_url(url)}")
+    else:
+        status_var.set(f"Stream already in queue (Referer updated): {short_display_url(url)}")
+
+def apply_sniff_results(replace_map, total_pages, total_found):
+    lines = [line.strip() for line in url_text.get("1.0", "end").splitlines() if line.strip()]
+    out_lines = []
+    seen = set()
+    remaining = dict(replace_map)
+    for line in lines:
+        if line in remaining:
+            for m in remaining.pop(line):
+                if m not in seen:
+                    seen.add(m)
+                    out_lines.append(m)
+        elif line not in seen:
+            seen.add(line)
+            out_lines.append(line)
+    for manifests in remaining.values():
+        for m in manifests:
+            if m not in seen:
+                seen.add(m)
+                out_lines.append(m)
+    if out_lines:
+        url_text.delete("1.0", "end")
+        url_text.insert("1.0", "\n".join(out_lines))
+    prog_var.set(100.0)
+    for b in (dl_btn, top_enter_btn, upd_btn, sniff_btn):
+        b.config(state="normal")
+    if total_found > 0:
+        status_var.set(f"Sniffed {total_found} stream URL(s) from {total_pages} page(s) (Referer saved).")
+    else:
+        status_var.set("No .m3u8/.mpd streams found — try playing the video with the Tampermonkey Stream Catcher.")
+
+def start_stream_receiver():
+    class StreamHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def _send_cors(self, status_code, content_type, body_bytes):
+            self.send_response(status_code)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body_bytes)))
+            self.end_headers()
+            if body_bytes:
+                self.wfile.write(body_bytes)
+
+        def do_OPTIONS(self):
+            self._send_cors(204, "text/plain", b"")
+
+        def do_GET(self):
+            path = urllib.parse.urlsplit(self.path).path
+            if path in ("/", "/status", "/ping"):
+                self._send_cors(200, "application/json", b'{"ok":true,"app":"yt-dlp-studio"}')
+            else:
+                self._send_cors(404, "application/json", b'{"ok":false,"error":"not found"}')
+
+        def do_POST(self):
+            path = urllib.parse.urlsplit(self.path).path
+            if path != "/add":
+                self._send_cors(404, "application/json", b'{"ok":false,"error":"not found"}')
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            if length > 1_048_576:
+                self._send_cors(413, "application/json", b'{"ok":false,"error":"payload too large"}')
+                return
+            raw_body = self.rfile.read(length).decode("utf-8", errors="ignore")
+            ctype = (self.headers.get("Content-Type") or "").lower()
+            raw_url = None
+            raw_ref = None
+            if "json" in ctype or raw_body.lstrip().startswith("{"):
+                try:
+                    data = _json.loads(raw_body)
+                    if isinstance(data, dict):
+                        raw_url = data.get("url")
+                        raw_ref = data.get("referer")
+                except Exception:
+                    pass
+            else:
+                form = urllib.parse.parse_qs(raw_body, keep_blank_values=False)
+                raw_url = (form.get("url") or [None])[0]
+                raw_ref = (form.get("referer") or [None])[0]
+            clean_url = sanitize_http_url(raw_url)
+            if not clean_url:
+                self._send_cors(400, "application/json", b'{"ok":false,"error":"missing or invalid url"}')
+                return
+            clean_ref = sanitize_http_url(raw_ref)
+            if clean_ref:
+                with REFERERS_LOCK:
+                    STREAM_REFERERS[clean_url] = clean_ref
+            root.after(0, lambda u=clean_url, r=clean_ref: add_received_stream(u, r))
+            resp = _json.dumps({"ok": True, "url": clean_url}).encode("utf-8")
+            self._send_cors(200, "application/json", resp)
+
+    def serve():
+        try:
+            server = ThreadingHTTPServer((STREAM_RECEIVER_HOST, STREAM_RECEIVER_PORT), StreamHandler)
+            server.daemon_threads = True
+            server.serve_forever()
+        except OSError as exc:
+            root.after(0, lambda e=str(exc): status_var.set(f"Stream receiver ({STREAM_RECEIVER_HOST}:{STREAM_RECEIVER_PORT}) unavailable: {e}"))
+
+    threading.Thread(target=serve, daemon=True).start()
+
+def start_sniff():
+    urls = [line.strip() for line in url_text.get("1.0", "end").splitlines() if sanitize_http_url(line.strip()) and not is_manifest_url(line.strip())]
+    if not urls:
+        status_var.set("Paste at least one webpage URL (non-.m3u8/.mpd) to sniff.")
+        return
+    for b in (dl_btn, top_enter_btn, upd_btn, sniff_btn):
+        b.config(state="disabled")
+    prog_var.set(10.0)
+    total_n = len(urls)
+
+    def worker():
+        replace_map = {}
+        total_found = 0
+        for idx, page_url in enumerate(urls, start=1):
+            root.after(0, lambda i=idx, u=page_url: (prog_var.set((i - 1) / total_n * 100.0), status_var.set(f"[{i}/{total_n}] Sniffing {short_display_url(u)}...")))
+            found = sniff_single_page(page_url)
+            if found:
+                with REFERERS_LOCK:
+                    for m in found:
+                        STREAM_REFERERS[m] = page_url
+                replace_map[page_url] = found
+                total_found += len(found)
+        root.after(0, lambda: apply_sniff_results(replace_map, total_n, total_found))
+
+    threading.Thread(target=worker, daemon=True).start()
 
 def start_download():
     urls = [line.strip() for line in url_text.get("1.0", "end").splitlines() if line.strip()]
@@ -434,7 +819,7 @@ def start_download():
         return
     out_dir = dir_var.get().strip() or "/home/deck/Downloads"
     os.makedirs(out_dir, exist_ok=True)
-    for b in (dl_btn, top_enter_btn, upd_btn): b.config(state="disabled")
+    for b in (dl_btn, top_enter_btn, upd_btn, sniff_btn): b.config(state="disabled")
     prog_var.set(0.0)
     total_n = len(urls)
 
@@ -458,19 +843,23 @@ def start_download():
                     elif st == "finished":
                         root.after(0, lambda: (prog_var.set(96.0), status_var.set(f"{p}Post-processing with ffmpeg...")))
 
-                opts = build_ytdlp_opts(out_dir, res_var.get(), codec_var.get(), cont_var.get(), vr_var.get(), cookie_var.get(), subs_var.get(), sb_var.get(), sb_mode_var.get(), pl_mode_var.get(), pl_items_var.get(), hook)
+                with REFERERS_LOCK:
+                    ref_hdr = STREAM_REFERERS.get(u)
+                if not ref_hdr and is_manifest_url(u):
+                    ref_hdr = url_origin(u)
+                opts = build_ytdlp_opts(out_dir, res_var.get(), codec_var.get(), cont_var.get(), vr_var.get(), cookie_var.get(), subs_var.get(), sb_var.get(), sb_mode_var.get(), pl_mode_var.get(), pl_items_var.get(), hook, referer=ref_hdr)
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     ydl.download([u])
 
-            root.after(0, lambda: (prog_var.set(100.0), status_var.set(f"Complete! Saved to {out_dir}"), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)]))
+            root.after(0, lambda: (prog_var.set(100.0), status_var.set(f"Complete! Saved to {out_dir}"), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn, sniff_btn)]))
         except Exception as exc:
             msg = str(exc)
-            root.after(0, lambda: (status_var.set("Error during download"), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)], status_var.set("Download Error: " + msg[:90])))
+            root.after(0, lambda: (status_var.set("Error during download"), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn, sniff_btn)], status_var.set("Download Error: " + msg[:90])))
 
     threading.Thread(target=worker, daemon=True).start()
 
 def run_self_update(is_auto=False):
-    for b in (upd_btn, dl_btn, top_enter_btn): b.config(state="disabled")
+    for b in (upd_btn, dl_btn, top_enter_btn, sniff_btn): b.config(state="disabled")
     prog_var.set(10.0)
     tag = "Daily auto-check: " if is_auto else ""
     status_var.set(f"{tag}Updating yt-dlp core from GitHub...")
@@ -510,10 +899,10 @@ def run_self_update(is_auto=False):
                     subprocess.run([brew, cmd, pkg], capture_output=True, text=True)
                     log_lines.append(f"{pkg} ({cmd}) complete")
             record_update_timestamp()
-            root.after(0, lambda: (prog_var.set(100.0), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)], status_var.set("Updated: " + " • ".join(log_lines))))
+            root.after(0, lambda: (prog_var.set(100.0), [b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn, sniff_btn)], status_var.set("Updated: " + " • ".join(log_lines))))
         except Exception as exc:
             msg = str(exc)
-            root.after(0, lambda: ([b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn)], status_var.set("Update Error: " + msg[:90])))
+            root.after(0, lambda: ([b.config(state="normal") for b in (dl_btn, top_enter_btn, upd_btn, sniff_btn)], status_var.set("Update Error: " + msg[:90])))
 
     threading.Thread(target=worker, daemon=True).start()
 
@@ -526,6 +915,7 @@ upd_btn.pack(side="left", padx=6)
 tk.Button(btns, text="Open Save Folder", command=lambda: subprocess.Popen(["xdg-open", dir_var.get()]), bg="#1e293b", fg="#7dd3fc", relief="flat", padx=12, pady=6).pack(side="left", padx=6)
 
 apply_theme(theme_var.get())
+start_stream_receiver()
 if should_auto_update():
     root.after(2000, lambda: run_self_update(True) if str(upd_btn.cget("state")) == "normal" else None)
 root.mainloop()
